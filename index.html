@@ -1,0 +1,2992 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Interaktiver Flüssigkeitstracker</title>
+  <!-- Tailwind CSS über CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Inter Schriftart -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;700;800;900&display=swap" rel="stylesheet" />
+
+  <style>
+    /* Basis-Einstellungen: Kein Zoomen bei schnellem Tippen, kein Markieren, kein Scrollen */
+    html, body {
+      font-family: 'Inter', sans-serif;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+      overscroll-behavior: none;
+    }
+
+    /* Sanfte Bewegung der gesamten Wasser-Gruppe (Füllstand + sanftes Einblenden ab > 0 ml) */
+    .water-group {
+      transition: transform 0.38s cubic-bezier(0.34, 1.45, 0.64, 1), opacity 0.22s ease-out;
+    }
+
+    /* Gegenläufige, endlose Wellen-Animationen */
+    @keyframes waveScrollLeft {
+      0% { transform: translateX(0); }
+      100% { transform: translateX(-240px); }
+    }
+
+    @keyframes waveScrollRight {
+      0% { transform: translateX(-240px); }
+      100% { transform: translateX(0); }
+    }
+
+    .wave-front {
+      animation: waveScrollLeft 3.4s linear infinite;
+    }
+
+    .wave-back {
+      animation: waveScrollRight 5.2s linear infinite;
+    }
+
+    /* Kurzes Schwappen beim Einschenken */
+    @keyframes waterSlosh {
+      0% { transform: translateY(0) scaleY(1); }
+      25% { transform: translateY(-4px) scaleY(1.06); }
+      55% { transform: translateY(2px) scaleY(0.97); }
+      80% { transform: translateY(-1.5px) scaleY(1.02); }
+      100% { transform: translateY(0) scaleY(1); }
+    }
+
+    .slosh-active {
+      animation: waterSlosh 0.42s ease-out;
+      transform-origin: center top;
+    }
+
+    /* Sanft aufsteigende Luftbläschen im Wasser */
+    @keyframes bubbleRise {
+      0% { transform: translateY(0) scale(0.7); opacity: 0; }
+      20% { opacity: 0.65; }
+      80% { opacity: 0.45; }
+      100% { transform: translateY(-95px) scale(1.1); opacity: 0; }
+    }
+
+    .bubble-1 { animation: bubbleRise 3.2s ease-in infinite; }
+    .bubble-2 { animation: bubbleRise 4.1s ease-in 1.1s infinite; }
+    .bubble-3 { animation: bubbleRise 2.8s ease-in 0.6s infinite; }
+    .bubble-4 { animation: bubbleRise 3.7s ease-in 2.0s infinite; }
+
+    /* Pop/Scale-Animation beim Gefäßwechsel */
+    @keyframes vesselPop {
+      0% { transform: scale(0.84); opacity: 0.5; }
+      60% { transform: scale(1.06); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+
+    .animate-vessel-pop {
+      animation: vesselPop 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    /* 3D-Druckknopf-Optik mit deutlicher Eindrück-Animation */
+    .cartoon-btn {
+      box-shadow: 0 9px 0 #0369a1, 0 14px 24px rgba(14, 165, 233, 0.38);
+      transition: transform 0.08s cubic-bezier(0.4, 0, 0.2, 1),
+                  box-shadow 0.08s cubic-bezier(0.4, 0, 0.2, 1),
+                  background-color 0.2s ease;
+    }
+
+    .cartoon-btn:active:not(:disabled),
+    .cartoon-btn.is-pressed:not(:disabled) {
+      transform: translateY(7px);
+      box-shadow: 0 2px 0 #0369a1, 0 4px 8px rgba(14, 165, 233, 0.25);
+    }
+
+    .cartoon-btn:disabled {
+      box-shadow: 0 5px 0 #94a3b8;
+      transform: translateY(2px);
+    }
+
+    /* Sanftes Wiegen der Aquarium-Pflanzen, sobald sie komplett unter Wasser sind */
+    @keyframes plantSwayA {
+      0%, 100% { transform: rotate(-4.5deg); }
+      50% { transform: rotate(5deg); }
+    }
+
+    @keyframes plantSwayB {
+      0%, 100% { transform: rotate(4deg); }
+      50% { transform: rotate(-5.5deg); }
+    }
+
+    .aq-plant {
+      transform-box: fill-box;
+      transform-origin: bottom center;
+      transition: transform 0.6s ease-out;
+    }
+
+    .aq-plant.is-submerged-a {
+      animation: plantSwayA 3.6s ease-in-out infinite;
+    }
+
+    .aq-plant.is-submerged-b {
+      animation: plantSwayB 4.4s ease-in-out infinite;
+    }
+
+    /* Dezente Schwanzflossen-Bewegung der Aquarium-Fische */
+    @keyframes fishTailWag {
+      0%, 100% { transform: scaleX(1); }
+      50% { transform: scaleX(0.72); }
+    }
+
+    .fish-tail {
+      transform-box: fill-box;
+      transform-origin: right center;
+      animation: fishTailWag 0.42s ease-in-out infinite;
+    }
+
+    /* Schnellerer Flossenschlag beim kurzen Wegschwimmen nach Antippen */
+    .is-darting .fish-tail {
+      animation-duration: 0.13s;
+    }
+
+    /* Pop-In-Animation für das 10.000-ml-Meilenstein-Pop-Up */
+    @keyframes modalPopIn {
+      0% { transform: scale(0.82) translateY(12px); opacity: 0; }
+      70% { transform: scale(1.03) translateY(-2px); opacity: 1; }
+      100% { transform: scale(1) translateY(0); opacity: 1; }
+    }
+
+    .animate-modal-pop {
+      animation: modalPopIn 0.34s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+    }
+  </style>
+</head>
+<body class="bg-gradient-to-b from-sky-100/80 via-white to-sky-100 text-slate-800 h-[100dvh] w-full overflow-hidden flex flex-col items-center">
+
+  <!-- UNAUFFÄLLIGE DEBUG-LEISTE AM OBEREN BILDRAND -->
+  <aside aria-label="Test- und Debug-Leiste" class="w-full bg-slate-900/90 text-slate-200 px-2 py-1.5 flex items-center justify-center flex-wrap gap-1.5 text-[11px] font-semibold shrink-0 z-20 border-b border-slate-700/80">
+    <span class="text-slate-400 tracking-wider mr-0.5">TEST:</span>
+    <button
+      id="debug-add-6000"
+      type="button"
+      class="px-2 py-0.5 rounded bg-sky-600/80 hover:bg-sky-500 active:scale-95 text-white transition cursor-pointer"
+    >
+      +6.000 ml
+    </button>
+    <button
+      id="debug-next-day"
+      type="button"
+      class="px-2 py-0.5 rounded bg-indigo-600/80 hover:bg-indigo-500 active:scale-95 text-white transition cursor-pointer"
+    >
+      Tag +1
+    </button>
+    <button
+      id="debug-toggle-limit"
+      type="button"
+      class="px-2 py-0.5 rounded bg-emerald-600/85 hover:bg-emerald-500 active:scale-95 text-white transition cursor-pointer"
+    >
+      Limit: AN
+    </button>
+    <button
+      id="debug-test-sound"
+      type="button"
+      class="px-2 py-0.5 rounded bg-amber-600/85 hover:bg-amber-500 active:scale-95 text-white transition cursor-pointer"
+      title="Einschenk-Sound direkt testen"
+    >
+      🔊 Test
+    </button>
+    <button
+      id="debug-reset"
+      type="button"
+      class="px-2 py-0.5 rounded bg-slate-700 hover:bg-slate-600 active:scale-95 text-slate-100 transition cursor-pointer"
+      title="Auf 0 ml zurücksetzen, um leeren Zustand zu testen"
+    >
+      Reset
+    </button>
+  </aside>
+
+  <!-- HAUPT-CONTAINER (Mobile-first, 1-Screen ohne Scrollen) -->
+  <main class="w-full max-w-md flex-1 min-h-0 flex flex-col justify-between px-5 pt-4 pb-7">
+
+    <!-- 1. KOPFBEREICH: Gefäß-Badge, Gesamtzähler & Tagesstand -->
+    <header class="text-center flex flex-col items-center gap-1 shrink-0">
+      <div class="inline-flex items-center gap-2 bg-white border-2 border-slate-800 rounded-full px-4 py-1 shadow-sm">
+        <span id="vessel-name" class="text-xs sm:text-sm font-extrabold tracking-wide text-slate-800 uppercase">Glas</span>
+        <span class="text-slate-300">•</span>
+        <span id="vessel-progress" class="text-xs font-bold text-sky-600">0 / 200 ml</span>
+      </div>
+
+      <h1 id="total-display" class="text-4xl sm:text-5xl font-black tracking-tight text-slate-900 mt-1">
+        0 ml
+      </h1>
+
+      <p id="today-display" class="text-xs sm:text-sm font-semibold text-slate-500">
+        Heute: 0 / 6.000 ml
+      </p>
+    </header>
+
+    <!-- 2. MITTELBEREICH: Hochwertiges 2D-SVG-Gefäß & Limit-Hinweis -->
+    <section class="flex-1 flex flex-col items-center justify-center relative my-1 min-h-0">
+      <div id="vessel-stage" class="w-full max-w-[280px] h-full max-h-[320px] flex items-center justify-center">
+        <!-- SVG wird per JavaScript beim Start sofort gerendert -->
+      </div>
+
+      <!-- Klarer Hinweis bei Erreichen des Tageslimits -->
+      <div id="limit-banner" class="hidden mt-1 bg-amber-100 border-2 border-amber-500 text-amber-900 text-xs sm:text-sm font-bold text-center px-4 py-2 rounded-2xl shadow-sm">
+        Tageslimit von 6.000 ml erreicht – morgen geht's weiter!
+      </div>
+    </section>
+
+    <!-- 3. DAUMEN-ZONE: 3D-Druckknopf ("50 ml") & halbtransparenter Rückgängig-Pfeil -->
+    <footer class="w-full grid grid-cols-3 items-center justify-items-center pt-2 shrink-0">
+      <!-- Leere linke Spalte für perfekte Zentrierung -->
+      <div></div>
+
+      <!-- Hauptbutton: perfekt zentral, NUR "50 ml" -->
+      <button
+        id="add-btn"
+        type="button"
+        aria-label="50 Milliliter hinzufügen"
+        class="cartoon-btn w-28 h-28 rounded-full bg-gradient-to-b from-sky-400 to-sky-500 hover:from-sky-300 hover:to-sky-400 disabled:from-slate-300 disabled:to-slate-300 disabled:text-slate-500 text-white border-4 border-slate-800 flex items-center justify-center cursor-pointer focus:outline-none"
+      >
+        <span class="text-2xl font-black tracking-tight leading-none">50 ml</span>
+      </button>
+
+      <!-- Rückgängig-Button: kleiner, leicht durchsichtiger Zurück-Pfeil -->
+      <button
+        id="undo-btn"
+        type="button"
+        aria-label="Letzte Eingabe rückgängig machen"
+        title="Letzte 50 ml rückgängig machen"
+        class="w-14 h-14 rounded-full bg-white/65 hover:bg-white/95 active:scale-90 disabled:opacity-30 disabled:cursor-not-allowed border-2 border-slate-800/70 text-slate-800 flex items-center justify-center shadow-sm transition-all cursor-pointer focus:outline-none"
+      >
+        <svg xmlns="http://www.w3.org/2000/svg" class="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M9 14L4 9l5-5" />
+          <path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5v0a5.5 5.5 0 0 1-5.5 5.5H11" />
+        </svg>
+      </button>
+    </footer>
+
+  </main>
+
+  <!-- VOLLBILD-KONFETTI-CANVAS (über allen Elementen, blockiert keine Klicks) -->
+  <canvas id="confetti-canvas" class="fixed inset-0 w-full h-full pointer-events-none z-[60] hidden"></canvas>
+
+  <!-- 10.000-ML-MEILENSTEIN-POP-UP (mittig über der App) -->
+  <div
+    id="milestone-modal"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="milestone-text"
+    class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/55 backdrop-blur-[2px] px-6"
+  >
+    <div class="flex flex-col items-center max-w-xs w-full animate-modal-pop">
+      <div class="w-full bg-white border-4 border-slate-800 rounded-3xl px-6 py-6 text-center shadow-2xl">
+        <div class="text-4xl mb-2" aria-hidden="true">🎉🪣</div>
+        <p id="milestone-text" class="text-base sm:text-lg font-extrabold text-slate-800 leading-snug">
+          Herzlichen Glückwunsch! Du hast bereits einen ganzen Eimer Wasser gesoffen!
+        </p>
+      </div>
+      <!-- Kleiner "Cool"-Knopf direkt unter dem Pop-Up-Fenster -->
+      <button
+        id="milestone-cool-btn"
+        type="button"
+        class="mt-3 px-7 py-2.5 rounded-full bg-gradient-to-b from-sky-400 to-sky-500 hover:from-sky-300 hover:to-sky-400 active:translate-y-0.5 text-white text-sm font-black tracking-wide border-[3px] border-slate-800 shadow-lg transition cursor-pointer focus:outline-none"
+      >
+        Cool
+      </button>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      /**
+       * KONFIGURATION & KONSTANTEN
+       */
+      const STEP_ML = 50;
+      const DAILY_LIMIT_ML = 6000;
+      const STORAGE_KEY = 'fluessigkeitstracker_v2';
+
+      // Alle 9 Gefäß-Stufen mit exakten Grenzen, Füllbereich (minY = voll, maxY = leer) und Innenbreite
+      const VESSELS = [
+        { id: 'glas',          name: 'Glas',                  maxMl: 200,    minY: 68,  maxY: 232, innerHalfWidth: 32 },
+        { id: 'pet',           name: 'PET-Flasche',           maxMl: 500,    minY: 74,  maxY: 242, innerHalfWidth: 32 },
+        { id: 'glasflasche',   name: 'Glasflasche',           maxMl: 1000,   minY: 92,  maxY: 242, innerHalfWidth: 36 },
+        { id: 'kanister',      name: 'Wasserkanister',        maxMl: 5000,   minY: 78,  maxY: 242, innerHalfWidth: 50 },
+        { id: 'eimer',         name: 'Eimer',                 maxMl: 10000,  minY: 94,  maxY: 242, innerHalfWidth: 52 },
+        { id: 'tank',          name: 'Wasserspender-Tank',    maxMl: 20000,  minY: 72,  maxY: 242, innerHalfWidth: 48 },
+        { id: 'aquarium',      name: 'Aquarium',              maxMl: 35000,  minY: 96,  maxY: 237, innerHalfWidth: 74 },
+        { id: 'planschbecken', name: 'Kleines Planschbecken', maxMl: 60000,  minY: 118, maxY: 236, innerHalfWidth: 96 },
+        { id: 'badewanne',     name: 'Badewanne',             maxMl: 100000, minY: 116, maxY: 235, innerHalfWidth: 76 }
+      ];
+
+      // DOM-Referenzen
+      const elVesselName = document.getElementById('vessel-name');
+      const elVesselProgress = document.getElementById('vessel-progress');
+      const elTotalDisplay = document.getElementById('total-display');
+      const elTodayDisplay = document.getElementById('today-display');
+      const elVesselStage = document.getElementById('vessel-stage');
+      const elLimitBanner = document.getElementById('limit-banner');
+      const elAddBtn = document.getElementById('add-btn');
+      const elUndoBtn = document.getElementById('undo-btn');
+
+      // Debug-Leiste
+      const elDebugAdd6000 = document.getElementById('debug-add-6000');
+      const elDebugNextDay = document.getElementById('debug-next-day');
+      const elDebugToggleLimit = document.getElementById('debug-toggle-limit');
+      const elDebugTestSound = document.getElementById('debug-test-sound');
+      const elDebugReset = document.getElementById('debug-reset');
+
+      // 10.000-ml-Meilenstein-Elemente
+      const elMilestoneModal = document.getElementById('milestone-modal');
+      const elMilestoneCoolBtn = document.getElementById('milestone-cool-btn');
+      const elConfettiCanvas = document.getElementById('confetti-canvas');
+
+      // Zustand
+      let state = {
+        lifetimeTotal: 0,
+        todayTotal: 0,
+        currentDateKey: getTodayDateKey(),
+        bucketMilestoneDone: false
+      };
+      let limitBypassed = false;
+      let isMilestoneOpen = false;
+      let currentRenderedVesselId = null;
+      let currentSurfaceY = 260;
+      let currentFillRatio = 0;
+
+      // Audio-Kontext & sequenzieller Quack-Zähler
+      let audioCtx = null;
+      let duckQuackIndex = 0; // 0 -> 1 -> 2 -> 3 -> 0
+
+      // Konfetti-Engine-State
+      let confettiParticles = [];
+      let confettiAnimFrameId = null;
+      let lastConfettiTimestamp = 0;
+
+      // Physik-Engine-State für 4 sequenzielle Spritz-Varianten
+      let splashParticles = [];
+      let splashAnimFrameId = null;
+      let lastSplashTimestamp = 0;
+      let splashVariantIndex = 0; // 0 -> 1 -> 2 -> 3 -> 0
+
+      // Aquarium-Fisch-Engine-State (läuft nur, wenn Stufe 7 aktiv ist)
+      let aquariumFish = [];
+      let aquariumAnimFrameId = null;
+      let lastAquariumTimestamp = 0;
+      let currentAquariumSurfaceY = 237;
+
+      // Begleiter-Engine-State (Eiswürfel im Glas, Wasserball im Planschbecken, Quietscheente in der Badewanne)
+      let companionAnimFrameId = null;
+      let lastCompanionTimestamp = 0;
+      let glassIceCubes = [];
+      let poolBall = null;
+      let bathDuck = null;
+
+      // Kipp-Physik-State (Smartphone-Neigungssensor, grundsätzlich aktiv)
+      let targetTiltDeg = 0;
+      let currentTiltDeg = 0;
+      let tiltVelocity = 0;
+      let lastTiltTimestamp = 0;
+      let tiltListenerAttached = false;
+      let iosTiltPermissionRequested = false;
+
+      /**
+       * SMARTPHONE-NEIGUNGSSENSOR & FEDER-DÄMPFER-KIPP-PHYSIK
+       */
+      function handleDeviceOrientation(event) {
+        if (!event || typeof event.gamma !== 'number' || !Number.isFinite(event.gamma)) return;
+
+        let rawTilt = event.gamma;
+        try {
+          const angle =
+            (window.screen && window.screen.orientation && typeof window.screen.orientation.angle === 'number')
+              ? window.screen.orientation.angle
+              : (typeof window.orientation === 'number' ? window.orientation : 0);
+
+          if (angle === 90 && typeof event.beta === 'number') {
+            rawTilt = event.beta;
+          } else if ((angle === -90 || angle === 270) && typeof event.beta === 'number') {
+            rawTilt = -event.beta;
+          }
+        } catch (err) {
+          // Standard-Portrait-Achse (gamma) beibehalten
+        }
+
+        // Wasser richtet sich gegen die Handy-Neigung waagerecht aus (begrenzt auf ±28°)
+        const clamped = Math.max(-28, Math.min(28, -rawTilt * 0.72));
+        targetTiltDeg = clamped;
+      }
+
+      function attachTiltListener() {
+        if (tiltListenerAttached) return;
+        try {
+          window.addEventListener('deviceorientation', handleDeviceOrientation, { passive: true });
+          tiltListenerAttached = true;
+        } catch (err) {
+          // Sensor nicht verfügbar
+        }
+      }
+
+      function initTiltPhysics() {
+        try {
+          if (typeof window.DeviceOrientationEvent !== 'undefined') {
+            if (typeof window.DeviceOrientationEvent.requestPermission === 'function') {
+              // iOS Safari: Sensor-Berechtigung nahtlos beim ersten Tippen anfragen
+              const requestOnFirstGesture = function () {
+                if (iosTiltPermissionRequested) return;
+                iosTiltPermissionRequested = true;
+                try {
+                  window.DeviceOrientationEvent.requestPermission()
+                    .then(function (permissionState) {
+                      if (permissionState === 'granted') {
+                        attachTiltListener();
+                      }
+                    })
+                    .catch(function () {});
+                } catch (err) {
+                  // Ignorieren
+                }
+              };
+              window.addEventListener('pointerdown', requestOnFirstGesture, { once: true, passive: true });
+            } else {
+              // Android & Standard-Browser: Sensor sofort aktivieren
+              attachTiltListener();
+            }
+          }
+        } catch (err) {
+          // Ignorieren
+        }
+
+        requestAnimationFrame(animateTiltLoop);
+      }
+
+      function animateTiltLoop(timestamp) {
+        if (!lastTiltTimestamp) lastTiltTimestamp = timestamp;
+        const dt = Math.min(0.05, (timestamp - lastTiltTimestamp) / 1000);
+        lastTiltTimestamp = timestamp;
+
+        // Weiche Feder-Dämpfer-Trägheit für natürliches Nachschwappen beim Kippen
+        const stiffness = 36;
+        const damping = 5.4;
+        const acc = (targetTiltDeg - currentTiltDeg) * stiffness - tiltVelocity * damping;
+        tiltVelocity += acc * dt;
+        currentTiltDeg += tiltVelocity * dt;
+
+        // Sanftes Einrasten bei minimaler Restbewegung
+        if (Math.abs(targetTiltDeg - currentTiltDeg) < 0.02 && Math.abs(tiltVelocity) < 0.02) {
+          currentTiltDeg = targetTiltDeg;
+          tiltVelocity = 0;
+        }
+
+        const waterTiltEl = document.getElementById('water-tilt');
+        if (waterTiltEl) {
+          waterTiltEl.setAttribute('transform', `rotate(${currentTiltDeg.toFixed(2)}, 120, 6)`);
+        }
+
+        requestAnimationFrame(animateTiltLoop);
+      }
+
+      function getTiltedSurfaceDeltaY(x) {
+        if (Math.abs(currentTiltDeg) < 0.01) return 0;
+        const rad = (currentTiltDeg * Math.PI) / 180;
+        return Math.tan(rad) * (x - 120);
+      }
+
+      /**
+       * HILFSFUNKTIONEN: DATUM, FORMATIERUNG, SPEICHER
+       */
+      function getTodayDateKey() {
+        const now = new Date();
+        const y = now.getFullYear();
+        const m = String(now.getMonth() + 1).padStart(2, '0');
+        const d = String(now.getDate()).padStart(2, '0');
+        return `${y}-${m}-${d}`;
+      }
+
+      function formatMl(val) {
+        return Number(val || 0).toLocaleString('de-DE');
+      }
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (typeof parsed.lifetimeTotal === 'number' && parsed.lifetimeTotal >= 0) {
+              state.lifetimeTotal = parsed.lifetimeTotal;
+            }
+            if (typeof parsed.todayTotal === 'number' && parsed.todayTotal >= 0) {
+              state.todayTotal = parsed.todayTotal;
+            }
+            if (typeof parsed.currentDateKey === 'string' && parsed.currentDateKey.length >= 8) {
+              state.currentDateKey = parsed.currentDateKey;
+            }
+            if (typeof parsed.bucketMilestoneDone === 'boolean') {
+              state.bucketMilestoneDone = parsed.bucketMilestoneDone;
+            }
+          }
+        } catch (err) {
+          // Fallback auf In-Memory-State bei blockiertem localStorage
+        }
+
+        // Tageswechsel beim Öffnen prüfen
+        const realToday = getTodayDateKey();
+        if (state.currentDateKey !== realToday) {
+          state.todayTotal = 0;
+          state.currentDateKey = realToday;
+          saveState();
+        }
+      }
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (err) {
+          // Ignorieren, falls Speicher im iFrame eingeschränkt ist
+        }
+      }
+
+      /**
+       * GEFÄSS-LOGIK
+       */
+      function getVesselForTotal(totalMl) {
+        // Während das 10.000-ml-Meilenstein-Pop-Up offen ist, bleibt der volle Eimer im Hintergrund sichtbar
+        if (isMilestoneOpen) {
+          return { vessel: VESSELS[4], index: 4 };
+        }
+        // Nach Bestätigung des Meilensteins ("Cool") wird auch bei exakt 10.000 ml bereits der halbvolle Tank angezeigt
+        if (totalMl === 10000 && state.bucketMilestoneDone) {
+          return { vessel: VESSELS[5], index: 5 };
+        }
+        for (let i = 0; i < VESSELS.length; i++) {
+          if (totalMl <= VESSELS[i].maxMl) {
+            return { vessel: VESSELS[i], index: i };
+          }
+        }
+        return { vessel: VESSELS[VESSELS.length - 1], index: VESSELS.length - 1 };
+      }
+
+      function getFillRatio(totalMl, vessel) {
+        if (totalMl <= 0) return 0;
+        return Math.max(0, Math.min(1, totalMl / vessel.maxMl));
+      }
+
+      function getSurfaceY(vessel, fillRatio) {
+        if (fillRatio <= 0) {
+          // Komplett unter dem Gefäßboden positionieren (keine Pfütze bei 0 ml)
+          return vessel.maxY + 28;
+        }
+        return vessel.maxY - fillRatio * (vessel.maxY - vessel.minY);
+      }
+
+      /**
+       * HAPTIK & WEB AUDIO API (GLUGGERN, SWOOSH, FANFARE, 4 QUACK-TÖNE & WASSERBALL)
+       */
+      function triggerHaptic(ms) {
+        try {
+          if (navigator && typeof navigator.vibrate === 'function') {
+            navigator.vibrate(ms || 14);
+          }
+        } catch (err) {
+          // Nicht alle Browser unterstützen Vibration
+        }
+      }
+
+      function ensureAudioContext() {
+        try {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (!AudioCtx) return null;
+          if (!audioCtx) {
+            audioCtx = new AudioCtx();
+          }
+          if (audioCtx.state === 'suspended') {
+            audioCtx.resume().catch(function () {});
+          }
+          return audioCtx;
+        } catch (err) {
+          return null;
+        }
+      }
+
+      // Authentisches Wasser-Gluggern / Blubbern beim Einschenken
+      function playWaterGlugSound(fillRatio) {
+        const ctx = ensureAudioContext();
+        if (!ctx) return;
+
+        try {
+          const now = ctx.currentTime;
+          const ratio = typeof fillRatio === 'number' ? Math.max(0, Math.min(1, fillRatio)) : 0.35;
+
+          const master = ctx.createGain();
+          master.gain.setValueAtTime(0.75, now);
+          master.connect(ctx.destination);
+
+          // 1. Weicher, kurzer Schwapp-Untergrund (gefiltertes Rauschen)
+          const noiseLen = Math.floor(ctx.sampleRate * 0.24);
+          const noiseBuf = ctx.createBuffer(1, noiseLen, ctx.sampleRate);
+          const data = noiseBuf.getChannelData(0);
+          for (let i = 0; i < noiseLen; i++) {
+            data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (noiseLen * 0.45));
+          }
+          const noiseSrc = ctx.createBufferSource();
+          noiseSrc.buffer = noiseBuf;
+
+          const noiseFilter = ctx.createBiquadFilter();
+          noiseFilter.type = 'bandpass';
+          noiseFilter.frequency.setValueAtTime(520 + ratio * 380, now);
+          noiseFilter.frequency.exponentialRampToValueAtTime(980 + ratio * 520, now + 0.22);
+          noiseFilter.Q.value = 1.6;
+
+          const noiseGain = ctx.createGain();
+          noiseGain.gain.setValueAtTime(0.001, now);
+          noiseGain.gain.linearRampToValueAtTime(0.22, now + 0.03);
+          noiseGain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+
+          noiseSrc.connect(noiseFilter);
+          noiseFilter.connect(noiseGain);
+          noiseGain.connect(master);
+          noiseSrc.start(now);
+          noiseSrc.stop(now + 0.25);
+
+          // 2. 5 bis 7 resonante Blubber-/Gluck-Impulse mit schnellem Aufwärts-Sweep
+          const bubbleCount = 5 + Math.floor(Math.random() * 3);
+          const baseFreq = 260 + ratio * 210;
+
+          for (let b = 0; b < bubbleCount; b++) {
+            const startOffset = b * 0.034 + Math.random() * 0.016;
+            const dur = 0.055 + Math.random() * 0.035;
+            const t0 = now + startOffset;
+            const t1 = t0 + dur;
+
+            const osc = ctx.createOscillator();
+            osc.type = 'sine';
+
+            const fStart = baseFreq * (0.85 + Math.random() * 0.45) + b * 22;
+            const fEnd = fStart * (1.75 + Math.random() * 0.55);
+
+            osc.frequency.setValueAtTime(fStart, t0);
+            osc.frequency.exponentialRampToValueAtTime(fEnd, t1);
+
+            const bGain = ctx.createGain();
+            bGain.gain.setValueAtTime(0.0008, t0);
+            bGain.gain.linearRampToValueAtTime(0.24 - b * 0.018, t0 + dur * 0.28);
+            bGain.gain.exponentialRampToValueAtTime(0.0008, t1);
+
+            osc.connect(bGain);
+            bGain.connect(master);
+            osc.start(t0);
+            osc.stop(t1 + 0.01);
+          }
+        } catch (err) {
+          // Audio-Fehler dürfen App nicht blockieren
+        }
+      }
+
+      // Weicher Swoosh-Sound beim Gefäßwechsel (aufwärts oder abwärts)
+      function playSwooshSound(isUpgrade) {
+        const ctx = ensureAudioContext();
+        if (!ctx) return;
+
+        try {
+          const now = ctx.currentTime;
+          const dur = 0.34;
+          const len = Math.floor(ctx.sampleRate * dur);
+          const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+          const data = buf.getChannelData(0);
+          for (let i = 0; i < len; i++) {
+            data[i] = Math.random() * 2 - 1;
+          }
+
+          const src = ctx.createBufferSource();
+          src.buffer = buf;
+
+          const filter = ctx.createBiquadFilter();
+          filter.type = 'bandpass';
+          filter.Q.value = 2.4;
+
+          if (isUpgrade) {
+            filter.frequency.setValueAtTime(280, now);
+            filter.frequency.exponentialRampToValueAtTime(2100, now + dur * 0.72);
+            filter.frequency.exponentialRampToValueAtTime(900, now + dur);
+          } else {
+            filter.frequency.setValueAtTime(1750, now);
+            filter.frequency.exponentialRampToValueAtTime(260, now + dur);
+          }
+
+          const gain = ctx.createGain();
+          gain.gain.setValueAtTime(0.001, now);
+          gain.gain.linearRampToValueAtTime(0.36, now + dur * 0.35);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+
+          src.connect(filter);
+          filter.connect(gain);
+          gain.connect(ctx.destination);
+
+          src.start(now);
+          src.stop(now + dur + 0.02);
+        } catch (err) {
+          // Ignorieren
+        }
+      }
+
+      // Fröhliche, warm synthetisierte C-Dur-Fanfare für den 10.000-ml-Meilenstein
+      function playFanfareSound() {
+        const ctx = ensureAudioContext();
+        if (!ctx) return;
+
+        try {
+          const now = ctx.currentTime;
+
+          const master = ctx.createGain();
+          master.gain.setValueAtTime(0.65, now);
+
+          const filter = ctx.createBiquadFilter();
+          filter.type = 'lowpass';
+          filter.frequency.setValueAtTime(2600, now);
+          filter.Q.value = 1.2;
+
+          filter.connect(master);
+          master.connect(ctx.destination);
+
+          function playNote(freq, startOffset, duration, peakGain) {
+            const t0 = now + startOffset;
+            const t1 = t0 + duration;
+
+            const oscMain = ctx.createOscillator();
+            oscMain.type = 'triangle';
+            oscMain.frequency.setValueAtTime(freq, t0);
+
+            const oscBrass = ctx.createOscillator();
+            oscBrass.type = 'sawtooth';
+            oscBrass.frequency.setValueAtTime(freq, t0);
+
+            const brassMix = ctx.createGain();
+            brassMix.gain.setValueAtTime(0.28, t0);
+
+            const env = ctx.createGain();
+            env.gain.setValueAtTime(0.0008, t0);
+            env.gain.linearRampToValueAtTime(peakGain, t0 + 0.025);
+            env.gain.setValueAtTime(peakGain * 0.88, t0 + duration * 0.55);
+            env.gain.exponentialRampToValueAtTime(0.0008, t1);
+
+            oscMain.connect(env);
+            oscBrass.connect(brassMix);
+            brassMix.connect(env);
+            env.connect(filter);
+
+            oscMain.start(t0);
+            oscBrass.start(t0);
+            oscMain.stop(t1 + 0.02);
+            oscBrass.stop(t1 + 0.02);
+          }
+
+          playNote(523.25, 0.00, 0.14, 0.28);
+          playNote(659.25, 0.12, 0.14, 0.30);
+          playNote(783.99, 0.24, 0.15, 0.32);
+          playNote(1046.50, 0.38, 0.58, 0.36);
+
+          playNote(523.25, 0.38, 0.54, 0.16);
+          playNote(659.25, 0.38, 0.54, 0.16);
+          playNote(783.99, 0.38, 0.54, 0.18);
+        } catch (err) {
+          // Audio-Fehler dürfen App nicht blockieren
+        }
+      }
+
+      // 4 abwechslungsreiche Quack-Töne für die Quietscheente (wechseln nacheinander durch)
+      function playQuackSound() {
+        const ctx = ensureAudioContext();
+        if (!ctx) return;
+
+        try {
+          const now = ctx.currentTime;
+          const variant = duckQuackIndex;
+          duckQuackIndex = (duckQuackIndex + 1) % 4;
+
+          function triggerSingleQuack(offset, dur, fStart, fEnd, formStart, formPeak, formEnd, qVal, gainPeak) {
+            const t0 = now + offset;
+            const t1 = t0 + dur;
+
+            const osc = ctx.createOscillator();
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(fStart, t0);
+            osc.frequency.exponentialRampToValueAtTime(fEnd, t1);
+
+            const formant = ctx.createBiquadFilter();
+            formant.type = 'bandpass';
+            formant.Q.value = qVal;
+            formant.frequency.setValueAtTime(formStart, t0);
+            formant.frequency.exponentialRampToValueAtTime(formPeak, t0 + dur * 0.32);
+            formant.frequency.exponentialRampToValueAtTime(formEnd, t1);
+
+            const env = ctx.createGain();
+            env.gain.setValueAtTime(0.001, t0);
+            env.gain.linearRampToValueAtTime(gainPeak, t0 + Math.min(0.022, dur * 0.2));
+            env.gain.setValueAtTime(gainPeak * 0.82, t0 + dur * 0.5);
+            env.gain.exponentialRampToValueAtTime(0.001, t1);
+
+            osc.connect(formant);
+            formant.connect(env);
+            env.connect(ctx.destination);
+
+            osc.start(t0);
+            osc.stop(t1 + 0.02);
+          }
+
+          if (variant === 0) {
+            // 1. Klassisches, freundliches Quietscheenten-"Quack"
+            triggerSingleQuack(0, 0.17, 490, 340, 980, 1950, 880, 5.2, 0.55);
+          } else if (variant === 1) {
+            // 2. Hohes, verspieltes "Quiek-Quack"
+            triggerSingleQuack(0, 0.13, 660, 480, 1250, 2450, 1180, 6.0, 0.50);
+          } else if (variant === 2) {
+            // 3. Fröhliches Doppel-"Quack-Quack!"
+            triggerSingleQuack(0.00, 0.105, 530, 390, 1050, 2050, 940, 5.4, 0.48);
+            triggerSingleQuack(0.13, 0.125, 580, 380, 1120, 2220, 960, 5.6, 0.52);
+          } else {
+            // 4. Gemütliches, etwas tieferes "Quaaack"
+            triggerSingleQuack(0, 0.23, 395, 265, 820, 1620, 720, 4.6, 0.58);
+          }
+        } catch (err) {
+          // Ignorieren
+        }
+      }
+
+      // Hohles, leichtes Ball-Anschnipp-Geräusch für den Wasserball im Planschbecken
+      function playBeachBallSound() {
+        const ctx = ensureAudioContext();
+        if (!ctx) return;
+
+        try {
+          const now = ctx.currentTime;
+
+          // 1. Hohler, federnder Grundton ("Plong")
+          const osc1 = ctx.createOscillator();
+          osc1.type = 'sine';
+          osc1.frequency.setValueAtTime(280, now);
+          osc1.frequency.exponentialRampToValueAtTime(165, now + 0.13);
+
+          const gain1 = ctx.createGain();
+          gain1.gain.setValueAtTime(0.001, now);
+          gain1.gain.linearRampToValueAtTime(0.42, now + 0.008);
+          gain1.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+
+          osc1.connect(gain1);
+          gain1.connect(ctx.destination);
+          osc1.start(now);
+          osc1.stop(now + 0.15);
+
+          // 2. Resonanter Vinyl-Oberton
+          const osc2 = ctx.createOscillator();
+          osc2.type = 'triangle';
+          osc2.frequency.setValueAtTime(535, now);
+          osc2.frequency.exponentialRampToValueAtTime(380, now + 0.075);
+
+          const gain2 = ctx.createGain();
+          gain2.gain.setValueAtTime(0.001, now);
+          gain2.gain.linearRampToValueAtTime(0.18, now + 0.006);
+          gain2.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+
+          osc2.connect(gain2);
+          gain2.connect(ctx.destination);
+          osc2.start(now);
+          osc2.stop(now + 0.09);
+
+          // 3. Kurzer Finger-Schnipp-Impuls auf hohlem Kunststoff
+          const tapLen = Math.floor(ctx.sampleRate * 0.018);
+          const tapBuf = ctx.createBuffer(1, tapLen, ctx.sampleRate);
+          const data = tapBuf.getChannelData(0);
+          for (let i = 0; i < tapLen; i++) {
+            data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (tapLen * 0.25));
+          }
+          const tapSrc = ctx.createBufferSource();
+          tapSrc.buffer = tapBuf;
+
+          const tapFilter = ctx.createBiquadFilter();
+          tapFilter.type = 'bandpass';
+          tapFilter.frequency.setValueAtTime(1650, now);
+          tapFilter.Q.value = 2.2;
+
+          const tapGain = ctx.createGain();
+          tapGain.gain.setValueAtTime(0.28, now);
+          tapGain.gain.exponentialRampToValueAtTime(0.001, now + 0.018);
+
+          tapSrc.connect(tapFilter);
+          tapFilter.connect(tapGain);
+          tapGain.connect(ctx.destination);
+          tapSrc.start(now);
+          tapSrc.stop(now + 0.02);
+        } catch (err) {
+          // Ignorieren
+        }
+      }
+
+      /**
+       * SVG-DEFINITIONEN FÜR ALLE 9 GEFÄSSE
+       */
+      function getVesselSvgParts(vesselId) {
+        switch (vesselId) {
+          case 'glas':
+            return {
+              clipPath: `<path d="M74 66 L166 66 L154 232 Q120 240 86 232 Z" />`,
+              backLayer: `
+                <!-- Bodenschatten -->
+                <ellipse cx="120" cy="252" rx="46" ry="6.5" fill="#0f172a" opacity="0.14" />
+                <!-- Hintere Öffnungs-Ellipse (glatte Kontur, kein gerader Querstrich) -->
+                <ellipse cx="120" cy="64" rx="49" ry="7.5" fill="#e0f2fe" fill-opacity="0.32" stroke="#1e293b" stroke-width="2.6" />
+                <!-- Glaskörper-Füllung ohne obere gerade Linie -->
+                <path d="M71 64 L84 240 Q120 250 156 240 L169 64 A49 7.5 0 0 1 71 64 Z"
+                  fill="url(#glassBodyGrad)" fill-opacity="0.46" />
+                <!-- Dicker Glasboden -->
+                <path d="M84 230 Q120 238 156 230 L155 240 Q120 250 85 240 Z"
+                  fill="url(#thickGlassBase)" />
+                <!-- Seitliche & untere Konturen (oben offen für saubere Ellipse) -->
+                <path d="M71 64 L84 240 Q120 250 156 240 L169 64"
+                  fill="none" stroke="#1e293b" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+              `,
+              // Eiswürfel-Ebene innerhalb des Glas-ClipPaths (bleibt bei 0 ml unsichtbar)
+              innerOverlay: `<g id="glas-ice-layer" pointer-events="none"></g>`,
+              frontLayer: `
+                <!-- Halbtransparente Glas-Frontebene -->
+                <path d="M74 68 L86 232 Q120 240 154 232 L166 68 A46 6.8 0 0 1 74 68 Z"
+                  fill="url(#glassFrontSheen)" pointer-events="none" />
+                <!-- Glanzstreifen links & rechts -->
+                <path d="M82 78 L92 224" stroke="#ffffff" stroke-width="5.5" stroke-linecap="round" opacity="0.58" />
+                <path d="M92 84 L99 220" stroke="#ffffff" stroke-width="2" stroke-linecap="round" opacity="0.32" />
+                <path d="M158 80 L149 222" stroke="#bae6fd" stroke-width="2.5" stroke-linecap="round" opacity="0.42" />
+                <!-- Vordere Lippe der Öffnungs-Ellipse -->
+                <path d="M71 64 A49 7.5 0 0 0 169 64" fill="none" stroke="#1e293b" stroke-width="2.6" stroke-linecap="round" />
+                <path d="M76 66 A44 5.5 0 0 0 164 66" fill="none" stroke="#ffffff" stroke-width="1.6" opacity="0.7" />
+              `
+            };
+
+          case 'pet':
+            return {
+              clipPath: `<path d="M107 58 L133 58 L133 72 C148 84 156 96 156 114 L156 140 C150 148 150 162 156 170 L156 232 Q156 244 140 244 Q130 244 120 241 Q110 244 100 244 Q84 244 84 232 L84 170 C90 162 90 148 84 140 L84 114 C84 96 92 84 107 72 Z" />`,
+              backLayer: `
+                <!-- Bodenschatten -->
+                <ellipse cx="120" cy="254" rx="44" ry="6.5" fill="#0f172a" opacity="0.14" />
+                <!-- PET-Flaschenkörper mit Taille & Petaloid-Boden -->
+                <path d="M106 54 L134 54 L134 72 C150 84 158 96 158 114 L158 140 C152 148 152 162 158 170 L158 232 Q158 246 140 246 Q130 246 120 242 Q110 246 100 246 Q82 246 82 232 L82 170 C88 162 88 148 82 140 L82 114 C82 96 90 84 106 72 Z"
+                  fill="url(#petBodyGrad)" fill-opacity="0.48" stroke="#1e293b" stroke-width="3" stroke-linejoin="round" />
+                <!-- Blauer Schraubverschluss -->
+                <rect x="103" y="34" width="34" height="19" rx="4.5" fill="url(#blueCapGrad)" stroke="#1e293b" stroke-width="2.8" />
+                <line x1="109" y1="36" x2="109" y2="51" stroke="#0369a1" stroke-width="1.5" opacity="0.6" />
+                <line x1="116" y1="36" x2="116" y2="51" stroke="#0369a1" stroke-width="1.5" opacity="0.6" />
+                <line x1="124" y1="36" x2="124" y2="51" stroke="#0369a1" stroke-width="1.5" opacity="0.6" />
+                <line x1="131" y1="36" x2="131" y2="51" stroke="#0369a1" stroke-width="1.5" opacity="0.6" />
+                <!-- Halsring -->
+                <rect x="102" y="53" width="36" height="5" rx="2.5" fill="#bae6fd" stroke="#1e293b" stroke-width="2" />
+              `,
+              frontLayer: `
+                <!-- Halbtransparente PET-Frontebene -->
+                <path d="M107 60 L133 60 L133 73 C148 85 156 97 156 114 L156 140 C150 148 150 162 156 170 L156 232 Q156 244 140 244 Q120 242 100 244 Q84 244 84 232 L84 170 C90 162 90 148 84 140 L84 114 C84 97 92 85 107 73 Z"
+                  fill="url(#glassFrontSheen)" pointer-events="none" />
+                <!-- Horizontale PET-Stabilitätsrillen -->
+                <path d="M88 124 Q120 129 152 124" fill="none" stroke="#ffffff" stroke-width="2" opacity="0.62" />
+                <path d="M88 126 Q120 131 152 126" fill="none" stroke="#0284c7" stroke-width="1.2" opacity="0.28" />
+                <path d="M90 155 Q120 160 150 155" fill="none" stroke="#ffffff" stroke-width="2" opacity="0.58" />
+                <path d="M88 196 Q120 201 152 196" fill="none" stroke="#ffffff" stroke-width="2" opacity="0.58" />
+                <path d="M88 198 Q120 203 152 198" fill="none" stroke="#0284c7" stroke-width="1.2" opacity="0.25" />
+                <!-- Vertikale Lichtreflexe -->
+                <path d="M93 106 L93 226" stroke="#ffffff" stroke-width="5" stroke-linecap="round" opacity="0.55" />
+                <path d="M148 106 L148 226" stroke="#bae6fd" stroke-width="2.2" stroke-linecap="round" opacity="0.4" />
+              `
+            };
+
+          case 'glasflasche':
+            return {
+              clipPath: `<path d="M107 54 L133 54 L133 88 C154 98 162 114 162 134 L162 234 Q162 243 148 243 L92 243 Q78 243 78 234 L78 134 C78 114 86 98 107 88 Z" />`,
+              backLayer: `
+                <!-- Bodenschatten -->
+                <ellipse cx="120" cy="254" rx="48" ry="6.5" fill="#0f172a" opacity="0.14" />
+                <!-- Klassische Glasflasche -->
+                <path d="M106 50 L134 50 L134 88 C156 98 164 114 164 134 L164 234 Q164 246 148 246 L92 246 Q76 246 76 234 L76 134 C76 114 84 98 106 88 Z"
+                  fill="url(#glassBodyGrad)" fill-opacity="0.45" stroke="#1e293b" stroke-width="3" stroke-linejoin="round" />
+                <!-- Dicker Glasboden -->
+                <path d="M79 233 L161 233 L161 236 Q161 244 148 244 L92 244 Q79 244 79 236 Z"
+                  fill="url(#thickGlassBase)" />
+                <!-- Silberner Metall-Schraubdeckel -->
+                <rect x="103" y="32" width="34" height="18" rx="4" fill="url(#metalCapGrad)" stroke="#1e293b" stroke-width="2.8" />
+                <line x1="104" y1="45" x2="136" y2="45" stroke="#475569" stroke-width="1.6" />
+              `,
+              frontLayer: `
+                <!-- Vollständig transparenter Flaschenhals mit nur zarten Seitenreflexen -->
+                <line x1="110" y1="56" x2="110" y2="86" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round" opacity="0.55" />
+                <line x1="130" y1="56" x2="130" y2="86" stroke="#bae6fd" stroke-width="1.8" stroke-linecap="round" opacity="0.4" />
+                <!-- Glaskörper-Glanz (beginnt unterhalb des Halses) -->
+                <path d="M78 134 C78 114 86 98 107 88 L133 88 C154 98 162 114 162 134 L162 234 Q162 243 148 243 L92 243 Q78 243 78 234 Z"
+                  fill="url(#glassFrontSheen)" pointer-events="none" />
+                <!-- Dezentes, halbtransparentes geprägtes Etikett -->
+                <rect x="86" y="148" width="68" height="44" rx="8" fill="#ffffff" fill-opacity="0.28" stroke="#ffffff" stroke-width="1.5" stroke-opacity="0.55" />
+                <path d="M100 167 Q110 160 120 167 T140 167" fill="none" stroke="#0284c7" stroke-width="2" stroke-linecap="round" opacity="0.45" />
+                <path d="M104 176 Q112 171 120 176 T136 176" fill="none" stroke="#0284c7" stroke-width="1.6" stroke-linecap="round" opacity="0.35" />
+                <!-- Lichtreflexe am Körper -->
+                <path d="M87 124 L87 228" stroke="#ffffff" stroke-width="5.5" stroke-linecap="round" opacity="0.58" />
+                <path d="M154 124 L154 228" stroke="#bae6fd" stroke-width="2.4" stroke-linecap="round" opacity="0.4" />
+              `
+            };
+
+          case 'kanister':
+            return {
+              clipPath: `<path d="M58 108 Q58 84 82 84 L158 84 Q182 84 182 108 L182 230 Q182 244 166 244 L74 244 Q58 244 58 230 Z" />`,
+              backLayer: `
+                <!-- Bodenschatten -->
+                <ellipse cx="120" cy="255" rx="68" ry="7.5" fill="#0f172a" opacity="0.15" />
+                <!-- Nahtlos gegossener Kanister als EIN durchgehender Pfad inkl. integriertem Griff-Ausschnitt (evenodd) -->
+                <path fill-rule="evenodd"
+                  d="M72 48 L96 48 L96 64 C96 69 102 72 110 72 L152 72 C174 72 184 86 184 108 L184 230 C184 242 175 246 164 246 L76 246 C65 246 56 242 56 230 L56 106 C56 84 64 74 72 68 Z
+                     M114 86 L150 86 C160 86 164 92 164 100 C164 108 160 112 150 112 L114 112 C106 112 102 107 102 99 C102 91 106 86 114 86 Z"
+                  fill="url(#petBodyGrad)" fill-opacity="0.52" stroke="#1e293b" stroke-width="3" stroke-linejoin="round" />
+                <!-- Roter Schraubdeckel direkt auf dem nahtlosen Stutzen -->
+                <rect x="69" y="32" width="30" height="17" rx="4" fill="url(#redCapGrad)" stroke="#1e293b" stroke-width="2.8" />
+                <line x1="75" y1="35" x2="75" y2="47" stroke="#991b1b" stroke-width="1.5" opacity="0.6" />
+                <line x1="84" y1="35" x2="84" y2="47" stroke="#991b1b" stroke-width="1.5" opacity="0.6" />
+                <line x1="93" y1="35" x2="93" y2="47" stroke="#991b1b" stroke-width="1.5" opacity="0.6" />
+              `,
+              frontLayer: `
+                <!-- Halbtransparente Frontebene -->
+                <path d="M58 110 L182 110 L182 230 Q182 244 166 244 L74 244 Q58 244 58 230 Z"
+                  fill="url(#glassFrontSheen)" pointer-events="none" />
+                <!-- Eingeformte Kanister-Sicken & Füllskala -->
+                <rect x="74" y="136" width="92" height="14" rx="7" fill="#ffffff" fill-opacity="0.22" stroke="#ffffff" stroke-width="1.4" stroke-opacity="0.55" />
+                <rect x="74" y="168" width="92" height="14" rx="7" fill="#ffffff" fill-opacity="0.22" stroke="#ffffff" stroke-width="1.4" stroke-opacity="0.55" />
+                <line x1="168" y1="130" x2="176" y2="130" stroke="#475569" stroke-width="1.8" stroke-linecap="round" opacity="0.55" />
+                <line x1="168" y1="158" x2="176" y2="158" stroke="#475569" stroke-width="1.8" stroke-linecap="round" opacity="0.55" />
+                <line x1="168" y1="186" x2="176" y2="186" stroke="#475569" stroke-width="1.8" stroke-linecap="round" opacity="0.55" />
+                <line x1="168" y1="214" x2="176" y2="214" stroke="#475569" stroke-width="1.8" stroke-linecap="round" opacity="0.55" />
+                <!-- Lichtreflex links -->
+                <path d="M67 118 L67 228" stroke="#ffffff" stroke-width="5.5" stroke-linecap="round" opacity="0.52" />
+              `
+            };
+
+          case 'eimer':
+            return {
+              clipPath: `<path d="M55 94 L185 94 L169 238 Q120 247 71 238 Z" />`,
+              backLayer: `
+                <!-- Realistischer zweistufiger Bodenschatten -->
+                <ellipse cx="120" cy="253" rx="60" ry="7.5" fill="#0f172a" opacity="0.16" />
+                <ellipse cx="120" cy="251" rx="48" ry="4.5" fill="#0f172a" opacity="0.12" />
+
+                <!-- Gebogener verchromter Stahl-Henkel (mit Schattenkontur & Metallglanz) -->
+                <path d="M48 97 C46 32 194 32 192 97" fill="none" stroke="#1e293b" stroke-width="5.6" stroke-linecap="round" />
+                <path d="M48 97 C46 32 194 32 192 97" fill="none" stroke="url(#bucketMetalGrad)" stroke-width="3.2" stroke-linecap="round" />
+                <path d="M56 76 C70 43 170 43 184 76" fill="none" stroke="#ffffff" stroke-width="1" stroke-linecap="round" opacity="0.7" />
+
+                <!-- Ergonomischer gerillter Kunststoff-Tragegriff oben mittig -->
+                <path d="M98 44 C103 40.5 137 40.5 142 44 C144.5 46 144.5 51.5 142 53.5 C137 56.5 103 56.5 98 53.5 C95.5 51.5 95.5 46 98 44 Z"
+                  fill="url(#bucketHandleGrad)" stroke="#1e293b" stroke-width="2.1" />
+                <!-- Glanzkante & feine Griff-Rillen -->
+                <path d="M102 44.5 Q120 42.5 138 44.5" fill="none" stroke="#bae6fd" stroke-width="1.3" stroke-linecap="round" opacity="0.82" />
+                <line x1="108" y1="45.5" x2="108" y2="52" stroke="#0369a1" stroke-width="1.2" opacity="0.55" />
+                <line x1="114" y1="45" x2="114" y2="52.5" stroke="#0369a1" stroke-width="1.2" opacity="0.55" />
+                <line x1="120" y1="45" x2="120" y2="52.5" stroke="#0369a1" stroke-width="1.2" opacity="0.55" />
+                <line x1="126" y1="45" x2="126" y2="52.5" stroke="#0369a1" stroke-width="1.2" opacity="0.55" />
+                <line x1="132" y1="45.5" x2="132" y2="52" stroke="#0369a1" stroke-width="1.2" opacity="0.55" />
+
+                <!-- Hinterer oberer Rand (glatte Perspektiv-Ellipse, kein gerader Strich) -->
+                <ellipse cx="120" cy="91" rx="70" ry="11.5" fill="#e0f2fe" fill-opacity="0.34" stroke="#1e293b" stroke-width="2.6" />
+                <ellipse cx="120" cy="91.5" rx="66.5" ry="9.5" fill="#bae6fd" fill-opacity="0.22" stroke="#ffffff" stroke-width="1.1" opacity="0.65" />
+
+                <!-- Hinterer Schatten am Innenboden -->
+                <ellipse cx="120" cy="238" rx="49" ry="6.5" fill="#94a3b8" opacity="0.22" />
+
+                <!-- Konischer halbtransparenter Eimerkörper mit 3D-Plastikverlauf -->
+                <path d="M51 92 L69 240 Q120 250 171 240 L189 92 A70 11.5 0 0 1 51 92 Z"
+                  fill="url(#bucketBodyGrad)" fill-opacity="0.50" />
+
+                <!-- Verstärkter unterer Standring / Bodenwulst -->
+                <path d="M68 232 Q120 241 172 232 L171 241 Q120 251 69 241 Z"
+                  fill="url(#thickGlassBase)" opacity="0.82" />
+                <path d="M68.5 232 Q120 241 171.5 232" fill="none" stroke="#64748b" stroke-width="1.1" opacity="0.45" />
+
+                <!-- Seitliche & untere Außenkontur (oben offen für nahtlosen Rand) -->
+                <path d="M51 92 L69 240 Q120 250 171 240 L189 92"
+                  fill="none" stroke="#1e293b" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" />
+              `,
+              frontLayer: `
+                <!-- Halbtransparente Frontebene für 3D-Volumen -->
+                <path d="M54 96 L70 238 Q120 247 170 238 L186 96 A66 10 0 0 1 54 96 Z"
+                  fill="url(#glassFrontSheen)" pointer-events="none" />
+
+                <!-- Umlaufende Verstärkungs-Sicken unterhalb des oberen Eimerrands -->
+                <path d="M52 108 A68 10.5 0 0 0 188 108" fill="none" stroke="#0369a1" stroke-width="1.4" opacity="0.32" />
+                <path d="M52.5 109.6 A67.5 10.2 0 0 0 187.5 109.6" fill="none" stroke="#ffffff" stroke-width="1.5" opacity="0.72" />
+                <path d="M53.5 117 A66.5 10 0 0 0 186.5 117" fill="none" stroke="#0369a1" stroke-width="1.2" opacity="0.26" />
+                <path d="M54 118.4 A66 9.8 0 0 0 186 118.4" fill="none" stroke="#ffffff" stroke-width="1.3" opacity="0.62" />
+
+                <!-- Geprägte, halbtransparente Liter-Messskala auf der Vorderseite -->
+                <g stroke="#334155" stroke-linecap="round" opacity="0.46">
+                  <line x1="146" y1="130" x2="157" y2="129.5" stroke-width="1.4" />
+                  <line x1="149" y1="145" x2="156" y2="144.6" stroke-width="1.1" />
+                  <line x1="145" y1="160" x2="156" y2="159.5" stroke-width="1.4" />
+                  <line x1="148" y1="175" x2="155" y2="174.6" stroke-width="1.1" />
+                  <line x1="144" y1="190" x2="155" y2="189.5" stroke-width="1.4" />
+                  <line x1="147" y1="205" x2="154" y2="204.6" stroke-width="1.1" />
+                  <line x1="143" y1="220" x2="154" y2="219.5" stroke-width="1.4" />
+                </g>
+                <g fill="#334155" font-size="6.8" font-weight="700" opacity="0.5">
+                  <text x="131" y="132">10 L</text>
+                  <text x="133" y="162">7 L</text>
+                  <text x="132" y="192">4 L</text>
+                  <text x="132" y="222">2 L</text>
+                </g>
+
+                <!-- Plastischer, gerollter oberer Kunststoff-Rand (mit Tiefe & Lichtkante) -->
+                <path d="M47 92 A73 12 0 0 0 193 92 L191 100 A71 11.5 0 0 1 49 100 Z"
+                  fill="url(#bucketRimGrad)" stroke="#1e293b" stroke-width="2.2" stroke-linejoin="round" />
+                <path d="M51 94 A69 10.6 0 0 0 189 94" fill="none" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" opacity="0.78" />
+                <path d="M52 99 A68 10.5 0 0 0 188 99" fill="none" stroke="#0369a1" stroke-width="1.2" opacity="0.38" />
+
+                <!-- Ausgeformte, vernietete seitliche Henkel-Ösen links & rechts -->
+                <g>
+                  <path d="M45 93 C44 89 54 89 54 95 L54 106 C54 110 46 109 45 104 Z"
+                    fill="url(#bucketRimGrad)" stroke="#1e293b" stroke-width="1.8" stroke-linejoin="round" />
+                  <circle cx="49.5" cy="99" r="3" fill="url(#bucketMetalGrad)" stroke="#1e293b" stroke-width="1.4" />
+                  <circle cx="49" cy="98.3" r="0.9" fill="#ffffff" opacity="0.85" />
+                </g>
+                <g>
+                  <path d="M195 93 C196 89 186 89 186 95 L186 106 C186 110 194 109 195 104 Z"
+                    fill="url(#bucketRimGrad)" stroke="#1e293b" stroke-width="1.8" stroke-linejoin="round" />
+                  <circle cx="190.5" cy="99" r="3" fill="url(#bucketMetalGrad)" stroke="#1e293b" stroke-width="1.4" />
+                  <circle cx="190" cy="98.3" r="0.9" fill="#ffffff" opacity="0.85" />
+                </g>
+
+                <!-- Feine vertikale 3D-Lichtreflexe am Eimerkörper -->
+                <path d="M64 122 L76 229" stroke="#ffffff" stroke-width="6" stroke-linecap="round" opacity="0.54" />
+                <path d="M74 126 L84 228" stroke="#ffffff" stroke-width="2" stroke-linecap="round" opacity="0.32" />
+                <path d="M174 122 L163 228" stroke="#bae6fd" stroke-width="2.6" stroke-linecap="round" opacity="0.42" />
+              `
+            };
+
+          case 'tank':
+            return {
+              clipPath: `<path d="M104 54 L136 54 L136 68 C158 76 170 90 170 108 L170 232 Q170 244 154 244 L86 244 Q70 244 70 232 L70 108 C70 90 82 76 104 68 Z" />`,
+              backLayer: `
+                <!-- Bodenschatten -->
+                <ellipse cx="120" cy="255" rx="58" ry="7" fill="#0f172a" opacity="0.15" />
+                <!-- Bläulich-transparenter Wasserspender-Tank (20-Liter-Gallone) -->
+                <path d="M103 48 L137 48 L137 68 C160 76 172 90 172 108 L172 232 Q172 246 154 246 L86 246 Q68 246 68 232 L68 108 C68 90 80 76 103 68 Z"
+                  fill="url(#gallonBodyGrad)" fill-opacity="0.54" stroke="#1e293b" stroke-width="3" stroke-linejoin="round" />
+                <!-- Typische blaue Spender-Kappe -->
+                <rect x="100" y="34" width="40" height="15" rx="4" fill="url(#blueCapGrad)" stroke="#1e293b" stroke-width="2.8" />
+                <rect x="98" y="48" width="44" height="5" rx="2.5" fill="#7dd3fc" stroke="#1e293b" stroke-width="2" />
+              `,
+              frontLayer: `
+                <!-- Halbtransparente Frontebene -->
+                <path d="M104 56 L136 56 L136 69 C158 77 170 91 170 108 L170 232 Q170 244 154 244 L86 244 Q70 244 70 232 L70 108 C70 91 82 77 104 69 Z"
+                  fill="url(#glassFrontSheen)" pointer-events="none" />
+                <!-- Umlaufende Stabilitäts-Rillen -->
+                <path d="M72 126 Q120 132 168 126" fill="none" stroke="#ffffff" stroke-width="2.2" opacity="0.65" />
+                <path d="M72 128 Q120 134 168 128" fill="none" stroke="#0369a1" stroke-width="1.3" opacity="0.28" />
+                <path d="M72 198 Q120 204 168 198" fill="none" stroke="#ffffff" stroke-width="2.2" opacity="0.65" />
+                <path d="M72 200 Q120 206 168 200" fill="none" stroke="#0369a1" stroke-width="1.3" opacity="0.28" />
+                <!-- Integrierte seitliche Griffmulde rechts -->
+                <path d="M156 144 C146 144 146 180 156 180 L166 180 C170 180 170 144 166 144 Z"
+                  fill="#bae6fd" fill-opacity="0.34" stroke="#1e293b" stroke-width="2.2" />
+                <!-- Lichtreflexe -->
+                <path d="M80 108 L80 228" stroke="#ffffff" stroke-width="6" stroke-linecap="round" opacity="0.58" />
+                <path d="M90 112 L90 224" stroke="#ffffff" stroke-width="2" stroke-linecap="round" opacity="0.3" />
+              `
+            };
+
+          case 'aquarium':
+            return {
+              clipPath: `<path d="M34 94 L206 94 L206 237 L34 237 Z" />`,
+              backLayer: `
+                <!-- Weicher Bodenschatten -->
+                <ellipse cx="120" cy="256" rx="92" ry="7.5" fill="#0f172a" opacity="0.14" />
+                <!-- Hintere Glasscheibe in leichter 2D-Perspektive -->
+                <polygon points="44,80 196,80 209,94 31,94" fill="#e0f2fe" fill-opacity="0.34" />
+                <polygon points="44,80 196,80 196,228 44,228" fill="url(#glassBodyGrad)" opacity="0.55" />
+                <!-- Hintere vertikale & untere Kanten (dezent durch das Glas sichtbar) -->
+                <path d="M44 80 L44 228 L196 228 L196 80" fill="none" stroke="#64748b" stroke-width="1.4" opacity="0.35" />
+                <line x1="31" y1="244" x2="44" y2="228" stroke="#64748b" stroke-width="1.4" opacity="0.32" />
+                <line x1="209" y1="244" x2="196" y2="228" stroke="#64748b" stroke-width="1.4" opacity="0.32" />
+                <!-- Äußere Kontur des Beckens -->
+                <path d="M31 94 L44 80 L196 80 L209 94 L209 244 L31 244 Z"
+                  fill="url(#glassBodyGrad)" fill-opacity="0.38" stroke="#1e293b" stroke-width="3" stroke-linejoin="round" />
+                <!-- Dicker, lichtbrechender Glasboden -->
+                <rect x="33" y="236" width="174" height="8" fill="url(#thickGlassBase)" />
+              `,
+              innerOverlay: `
+                <g id="aquarium-deco-layer" pointer-events="none">
+                  <!-- Hintere Sand-/Kiesschicht für räumliche Tiefe -->
+                  <path d="M34 226 Q72 221 118 225 Q165 229 206 223 L206 237 L34 237 Z" fill="#cbb794" opacity="0.88" />
+
+                  <!-- Pflanze 1 (links, hohe Vallisneria-Bandalgen) -->
+                  <g class="aq-plant" data-tip-y="142" data-sway="a">
+                    <path d="M46 230 C41 208 51 188 44 166 C42 156 47 148 48 142 C52 152 51 164 53 176 C57 196 49 212 52 230 Z"
+                      fill="url(#aqKelpDeep)" stroke="#14532d" stroke-width="0.9" stroke-linejoin="round" />
+                    <path d="M48 228 C46 208 52 188 47 166 C46 158 48 152 48.5 146"
+                      fill="none" stroke="#86efac" stroke-width="0.7" opacity="0.65" />
+                    <path d="M53 231 C56 212 63 194 58 172 C56 164 59 156 61 151 C64 162 63 176 62 190 C65 206 59 218 58 231 Z"
+                      fill="url(#aqKelpBright)" stroke="#14532d" stroke-width="0.9" stroke-linejoin="round" />
+                    <path d="M55.5 229 C58 210 62 194 59.5 174 C59 166 60 160 60.5 155"
+                      fill="none" stroke="#bbf7d0" stroke-width="0.65" opacity="0.6" />
+                    <path d="M41 231 C36 216 40 198 37 182 C42 194 44 212 46 231 Z"
+                      fill="url(#aqKelpBright)" stroke="#14532d" stroke-width="0.85" />
+                  </g>
+
+                  <!-- Pflanze 2 (links-mitte, Wasserpest) -->
+                  <g class="aq-plant" data-tip-y="172" data-sway="b">
+                    <path d="M74 232 C72 214 77 194 74 173" fill="none" stroke="#166534" stroke-width="1.6" stroke-linecap="round" />
+                    <ellipse cx="69" cy="220" rx="5.2" ry="2.2" transform="rotate(-22 69 220)" fill="#22c55e" stroke="#14532d" stroke-width="0.7" />
+                    <ellipse cx="79" cy="217" rx="5.2" ry="2.2" transform="rotate(20 79 217)" fill="#16a34a" stroke="#14532d" stroke-width="0.7" />
+                    <ellipse cx="70" cy="207" rx="5.4" ry="2.2" transform="rotate(-24 70 207)" fill="#4ade80" stroke="#14532d" stroke-width="0.7" />
+                    <ellipse cx="80" cy="204" rx="5.0" ry="2.1" transform="rotate(24 80 204)" fill="#22c55e" stroke="#14532d" stroke-width="0.7" />
+                    <ellipse cx="70" cy="194" rx="4.8" ry="2.0" transform="rotate(-25 70 194)" fill="#22c55e" stroke="#14532d" stroke-width="0.7" />
+                    <ellipse cx="79" cy="191" rx="4.8" ry="2.0" transform="rotate(22 79 191)" fill="#4ade80" stroke="#14532d" stroke-width="0.7" />
+                    <ellipse cx="71" cy="182" rx="4.2" ry="1.8" transform="rotate(-28 71 182)" fill="#4ade80" stroke="#14532d" stroke-width="0.65" />
+                    <ellipse cx="78" cy="180" rx="4.0" ry="1.8" transform="rotate(26 78 180)" fill="#86efac" stroke="#14532d" stroke-width="0.65" />
+                    <ellipse cx="74.5" cy="173" rx="2.8" ry="3.6" fill="#86efac" stroke="#14532d" stroke-width="0.65" />
+                  </g>
+
+                  <!-- Pflanze 3 (mitte, Anubias-Rosette) -->
+                  <g class="aq-plant" data-tip-y="196" data-sway="a">
+                    <path d="M111 232 C104 222 96 214 98 206 C103 207 109 214 112 228 Z" fill="url(#aqKelpDeep)" stroke="#14532d" stroke-width="0.85" />
+                    <path d="M100 209 Q105 215 110 226" fill="none" stroke="#86efac" stroke-width="0.6" opacity="0.65" />
+                    <path d="M113 232 C108 218 110 202 115 196 C121 203 121 218 116 232 Z" fill="url(#aqKelpBright)" stroke="#14532d" stroke-width="0.85" />
+                    <path d="M115 199 L114.5 229" fill="none" stroke="#bbf7d0" stroke-width="0.7" opacity="0.7" />
+                    <path d="M117 232 C121 221 129 213 128 205 C122 206 117 214 115 228 Z" fill="url(#aqKelpDeep)" stroke="#14532d" stroke-width="0.85" />
+                    <path d="M126 208 Q121 215 117 226" fill="none" stroke="#86efac" stroke-width="0.6" opacity="0.65" />
+                  </g>
+
+                  <!-- Pflanze 4 (rechts-mitte, Bandalgen) -->
+                  <g class="aq-plant" data-tip-y="150" data-sway="b">
+                    <path d="M162 231 C156 212 167 192 160 170 C158 161 163 155 165 150 C169 160 168 174 171 188 C175 204 166 218 168 231 Z"
+                      fill="url(#aqKelpDeep)" stroke="#14532d" stroke-width="0.9" stroke-linejoin="round" />
+                    <path d="M164.5 229 C163 210 167 190 164 168 C163.5 160 164.5 156 165 154"
+                      fill="none" stroke="#86efac" stroke-width="0.65" opacity="0.6" />
+                    <path d="M156 231 C150 214 152 196 156 180 C160 194 160 212 162 231 Z"
+                      fill="url(#aqKelpBright)" stroke="#14532d" stroke-width="0.85" />
+                    <path d="M170 231 C174 214 178 198 175 182 C179 196 178 214 174 231 Z"
+                      fill="url(#aqKelpBright)" stroke="#14532d" stroke-width="0.85" />
+                  </g>
+
+                  <!-- Pflanze 5 (rechts außen, kleine Wasserpest) -->
+                  <g class="aq-plant" data-tip-y="184" data-sway="a">
+                    <path d="M189 232 C186 216 192 200 188 185" fill="none" stroke="#166534" stroke-width="1.5" stroke-linecap="round" />
+                    <ellipse cx="184" cy="221" rx="4.6" ry="2.0" transform="rotate(-24 184 221)" fill="#16a34a" stroke="#14532d" stroke-width="0.65" />
+                    <ellipse cx="193" cy="218" rx="4.6" ry="2.0" transform="rotate(22 193 218)" fill="#22c55e" stroke="#14532d" stroke-width="0.65" />
+                    <ellipse cx="185" cy="208" rx="4.8" ry="2.0" transform="rotate(-22 185 208)" fill="#22c55e" stroke="#14532d" stroke-width="0.65" />
+                    <ellipse cx="194" cy="205" rx="4.5" ry="1.9" transform="rotate(24 194 205)" fill="#4ade80" stroke="#14532d" stroke-width="0.65" />
+                    <ellipse cx="185" cy="195" rx="4.2" ry="1.8" transform="rotate(-25 185 195)" fill="#4ade80" stroke="#14532d" stroke-width="0.65" />
+                    <ellipse cx="193" cy="193" rx="4.0" ry="1.7" transform="rotate(24 193 193)" fill="#86efac" stroke="#14532d" stroke-width="0.65" />
+                    <ellipse cx="188.5" cy="185" rx="2.6" ry="3.3" fill="#86efac" stroke="#14532d" stroke-width="0.65" />
+                  </g>
+
+                  <!-- Vorderes Sand- & Kiesbett -->
+                  <path d="M34 230 Q78 226 122 230 Q166 234 206 229 L206 237 L34 237 Z" fill="url(#aqSandGrad)" />
+
+                  <!-- Feine Kieskörnchen -->
+                  <g opacity="0.82">
+                    <ellipse cx="39" cy="234" rx="2.4" ry="1.4" fill="#a89270" />
+                    <ellipse cx="56" cy="235" rx="2.0" ry="1.2" fill="#e5d5b7" />
+                    <ellipse cx="75" cy="235" rx="2.6" ry="1.4" fill="#8d7858" />
+                    <ellipse cx="94" cy="233" rx="2.2" ry="1.3" fill="#c2ad8a" />
+                    <ellipse cx="101" cy="235.5" rx="2.5" ry="1.2" fill="#78716c" />
+                    <ellipse cx="123" cy="235" rx="2.2" ry="1.2" fill="#e7dac0" />
+                    <ellipse cx="141" cy="234.5" rx="2.6" ry="1.3" fill="#9c8664" />
+                    <ellipse cx="149" cy="235.5" rx="2.0" ry="1.1" fill="#64748b" />
+                    <ellipse cx="168" cy="235.5" rx="2.4" ry="1.2" fill="#d6c5a3" />
+                    <ellipse cx="187" cy="235" rx="2.3" ry="1.3" fill="#78716c" />
+                    <ellipse cx="201" cy="234.5" rx="2.5" ry="1.3" fill="#a89270" />
+                  </g>
+
+                  <!-- Texturierte Flusssteine & Felsen -->
+                  <ellipse cx="50" cy="236" rx="14" ry="3.2" fill="#334155" opacity="0.28" />
+                  <path d="M36 234 C35 226 42 222 50 223 C58 224 63 228 62 234 C56 236 42 236 36 234 Z"
+                    fill="url(#aqStoneGrey)" stroke="#334155" stroke-width="1.1" />
+                  <path d="M40 227 Q48 223.5 56 226" fill="none" stroke="#f8fafc" stroke-width="1.3" stroke-linecap="round" opacity="0.55" />
+                  <circle cx="46" cy="230" r="1.1" fill="#475569" opacity="0.45" />
+                  <circle cx="54" cy="231" r="0.9" fill="#475569" opacity="0.4" />
+                  <path d="M58 235 C58 230 63 227 69 228 C74 229 76 232 75 235 C70 236.5 62 236.5 58 235 Z"
+                    fill="url(#aqStoneWarm)" stroke="#574238" stroke-width="1" />
+                  <path d="M62 230 Q67 228.5 71 230" fill="none" stroke="#fef3c7" stroke-width="1" stroke-linecap="round" opacity="0.5" />
+
+                  <ellipse cx="114" cy="236" rx="16" ry="3.2" fill="#334155" opacity="0.26" />
+                  <path d="M98 234 C97 227 104 223 114 224 C123 225 129 229 128 234 C121 236.5 105 236.5 98 234 Z"
+                    fill="url(#aqStoneWarm)" stroke="#4e342e" stroke-width="1.1" />
+                  <path d="M103 227 Q112 224.5 122 227" fill="none" stroke="#fde68a" stroke-width="1.2" stroke-linecap="round" opacity="0.45" />
+                  <path d="M104 225 Q110 222.5 116 225" fill="none" stroke="#22c55e" stroke-width="2.2" stroke-linecap="round" opacity="0.72" />
+                  <circle cx="117" cy="231" r="1.2" fill="#3e2723" opacity="0.35" />
+                  <path d="M124 235 C124 231 128 229 133 230 C137 230.5 139 233 138 235 C134 236.5 127 236.5 124 235 Z"
+                    fill="url(#aqStoneGrey)" stroke="#475569" stroke-width="0.95" />
+
+                  <ellipse cx="174" cy="236" rx="18" ry="3.4" fill="#334155" opacity="0.28" />
+                  <path d="M153 234 C153 228 159 225 166 226 C172 227 175 230 174 234 C169 236 158 236 153 234 Z"
+                    fill="url(#aqStoneDark)" stroke="#1e293b" stroke-width="1.05" />
+                  <path d="M157 228 Q163 226.5 169 228" fill="none" stroke="#cbd5e1" stroke-width="1.1" stroke-linecap="round" opacity="0.48" />
+                  <path d="M167 235 C166 227 174 222 183 223 C191 224 196 229 195 235 C188 236.8 174 236.8 167 235 Z"
+                    fill="url(#aqStoneWarm)" stroke="#574238" stroke-width="1.1" />
+                  <path d="M172 226.5 Q180 223.8 189 226.5" fill="none" stroke="#fef3c7" stroke-width="1.3" stroke-linecap="round" opacity="0.5" />
+                  <circle cx="179" cy="230.5" r="1.1" fill="#4e342e" opacity="0.35" />
+                  <circle cx="186" cy="231.5" r="0.9" fill="#4e342e" opacity="0.35" />
+                  <path d="M191 235 C191 231.5 195 229.5 199 230.5 C202.5 231 204 233 203 235 C199 236.2 194 236.2 191 235 Z"
+                    fill="url(#aqStoneGrey)" stroke="#475569" stroke-width="0.9" />
+                </g>
+                <!-- Interaktive Fisch-Ebene (antippbar, strikt im Wasserbereich animiert) -->
+                <g id="aquarium-fish-layer"></g>
+              `,
+              frontLayer: `
+                <!-- Kristallklare Frontscheibe als zarte Glanzebene -->
+                <rect x="34" y="94" width="172" height="143" fill="url(#glassFrontSheen)" pointer-events="none" />
+                <!-- Feine Silikon-Ecknähte links & rechts -->
+                <line x1="36" y1="96" x2="36" y2="238" stroke="#ffffff" stroke-width="2.4" opacity="0.65" />
+                <line x1="204" y1="96" x2="204" y2="238" stroke="#bae6fd" stroke-width="2.2" opacity="0.55" />
+                <!-- Schräge Glas-Lichtreflexe auf der Frontscheibe -->
+                <polygon points="48,104 70,104 46,226 38,226" fill="#ffffff" opacity="0.34" />
+                <polygon points="78,104 86,104 62,226 56,226" fill="#ffffff" opacity="0.18" />
+                <polygon points="184,106 196,106 174,224 166,224" fill="#ffffff" opacity="0.22" />
+                <!-- Feine vordere Glaskante oben -->
+                <line x1="32" y1="94" x2="208" y2="94" stroke="#ffffff" stroke-width="2" opacity="0.85" />
+                <line x1="31" y1="95.5" x2="209" y2="95.5" stroke="#1e293b" stroke-width="1.6" opacity="0.42" />
+              `
+            };
+
+          case 'planschbecken':
+            return {
+              clipPath: `<path d="M18 118 A102 15 0 0 1 222 118 L220 232 A100 14 0 0 1 20 232 Z" />`,
+              backLayer: `
+                <!-- Weicher Bodenschatten -->
+                <ellipse cx="120" cy="252" rx="108" ry="9.5" fill="#0f172a" opacity="0.15" />
+                <!-- Hintere Innenwand des Planschbeckens -->
+                <path d="M18 118 A102 15 0 0 1 222 118 L220 232 A100 14 0 0 1 20 232 Z"
+                  fill="#fef9c3" fill-opacity="0.34" />
+                <!-- Hinterer Bogen der 3 aufblasbaren Ringe -->
+                <path d="M14 118 A106 16 0 0 1 226 118" fill="none" stroke="#1e293b" stroke-width="3" stroke-linecap="round" />
+                <ellipse cx="120" cy="118" rx="102" ry="14.5" fill="#e0f2fe" fill-opacity="0.32" stroke="#0284c7" stroke-width="1.4" opacity="0.45" />
+              `,
+              // Schwimmender, antippbarer Wasserball auf der Wasseroberfläche (über dem ClipPath, hinter der Frontwand)
+              floatingLayer: `<g id="planschbecken-ball-layer"></g>`,
+              frontLayer: `
+                <!-- Unterer Ring (Ring 3: Sanftes Sonnengelb) -->
+                <path d="M14 196 C6 196 6 236 19 239 A104 15 0 0 0 221 239 C234 236 234 196 226 196 A105 15 0 0 1 14 196 Z"
+                  fill="#fde047" fill-opacity="0.34" stroke="#1e293b" stroke-width="2.8" stroke-linejoin="round" />
+                <!-- Mittlerer Ring (Ring 2: Warmes Pastell-Korall) -->
+                <path d="M13 157 C5 157 5 196 18 199 A105 15 0 0 0 222 199 C235 196 235 157 227 157 A106 15 0 0 1 13 157 Z"
+                  fill="#fb7185" fill-opacity="0.28" stroke="#1e293b" stroke-width="2.8" stroke-linejoin="round" />
+                <!-- Oberer Ring (Ring 1: Frisches Sommer-Türkis) -->
+                <path d="M14 118 C6 120 6 157 19 160 A104 15 0 0 0 221 160 C234 157 234 120 226 118 A106 16 0 0 1 14 118 Z"
+                  fill="#38bdf8" fill-opacity="0.32" stroke="#1e293b" stroke-width="2.8" stroke-linejoin="round" />
+
+                <!-- Dezente, freundliche Kinder-Muster -->
+                <g fill="#ffffff" opacity="0.62" pointer-events="none">
+                  <circle cx="52" cy="224" r="3.2" />
+                  <circle cx="96" cy="230" r="3.2" />
+                  <circle cx="144" cy="230" r="3.2" />
+                  <circle cx="188" cy="224" r="3.2" />
+                  <path d="M70 183 L72 187 L76 187.5 L73 190 L74 194 L70 192 L66 194 L67 190 L64 187.5 L68 187 Z" />
+                  <path d="M120 186 L122 190 L126 190.5 L123 193 L124 197 L120 195 L116 197 L117 193 L114 190.5 L118 190 Z" />
+                  <path d="M170 183 L172 187 L176 187.5 L173 190 L174 194 L170 192 L166 194 L167 190 L164 187.5 L168 187 Z" />
+                  <circle cx="102" cy="149" r="2.8" />
+                  <circle cx="138" cy="149" r="2.8" />
+                  <circle cx="176" cy="145" r="2.8" />
+                </g>
+
+                <!-- Kleines angedeutetes Luftventil rechts am oberen Ring -->
+                <g>
+                  <rect x="206" y="133" width="8" height="10" rx="2.5" fill="#f8fafc" stroke="#1e293b" stroke-width="1.6" />
+                  <circle cx="210" cy="138" r="2" fill="#94a3b8" />
+                </g>
+
+                <!-- Weiche Vinyl-Glanzlichter auf allen 3 Ringen -->
+                <path d="M26 138 A96 12 0 0 0 82 148" fill="none" stroke="#ffffff" stroke-width="4" stroke-linecap="round" opacity="0.62" />
+                <path d="M26 177 A96 12 0 0 0 82 187" fill="none" stroke="#ffffff" stroke-width="4" stroke-linecap="round" opacity="0.54" />
+                <path d="M26 216 A96 12 0 0 0 82 226" fill="none" stroke="#ffffff" stroke-width="4" stroke-linecap="round" opacity="0.50" />
+              `
+            };
+
+          case 'badewanne':
+            return {
+              clipPath: `<path d="M30 116 C30 176 46 234 78 235 L164 235 C195 234 209 178 210 116 Z" />`,
+              backLayer: `
+                <!-- Realistischer mehrschichtiger Bodenschatten -->
+                <ellipse cx="120" cy="254" rx="92" ry="8.5" fill="#0f172a" opacity="0.16" />
+                <ellipse cx="120" cy="251" rx="66" ry="4.5" fill="#0f172a" opacity="0.14" />
+
+                <!-- Hochwertige freistehende Chrom-Standarmatur rechts neben/hinter der Wanne -->
+                <g>
+                  <!-- Boden-Rosette der Armatur -->
+                  <ellipse cx="204" cy="249" rx="9" ry="2.6" fill="url(#tubChromeGrad)" stroke="#1e293b" stroke-width="1.5" />
+                  <!-- Schlanke Chrom-Standsäule -->
+                  <rect x="200.5" y="92" width="7" height="156" rx="3" fill="url(#tubChromeGrad)" stroke="#1e293b" stroke-width="1.7" />
+                  <line x1="202.5" y1="95" x2="202.5" y2="245" stroke="#ffffff" stroke-width="1.3" opacity="0.82" />
+                  <!-- Geschwungener Schwanenhals-Auslauf über den Wannenrand -->
+                  <path d="M204 94 C204 71 174 70 171 91" fill="none" stroke="#1e293b" stroke-width="8.5" stroke-linecap="round" />
+                  <path d="M204 94 C204 71 174 70 171 91" fill="none" stroke="url(#tubChromeGrad)" stroke-width="5.2" stroke-linecap="round" />
+                  <path d="M202 88 C198 76 180 75 174 87" fill="none" stroke="#ffffff" stroke-width="1.3" stroke-linecap="round" opacity="0.85" />
+                  <!-- Perlator / Wasserauslass-Düse -->
+                  <rect x="167.5" y="90" width="7" height="3.5" rx="1.2" fill="#94a3b8" stroke="#1e293b" stroke-width="1.3" />
+                  <!-- Einhebelmischer mit Kalt/Warm-Indikator -->
+                  <rect x="197" y="96" width="13.5" height="8" rx="3" fill="url(#tubChromeGrad)" stroke="#1e293b" stroke-width="1.5" />
+                  <path d="M209 98.5 L218 93.5" stroke="#1e293b" stroke-width="3.4" stroke-linecap="round" />
+                  <path d="M209 98.5 L218 93.5" stroke="#f1f5f9" stroke-width="1.5" stroke-linecap="round" />
+                  <circle cx="201.5" cy="100" r="1.2" fill="#38bdf8" />
+                  <circle cx="205.5" cy="100" r="1.2" fill="#f87171" />
+                </g>
+
+                <!-- Hintere Innenwand & ergonomische Wannen-Öffnung -->
+                <ellipse cx="120" cy="115" rx="94" ry="13.5" fill="url(#tubAcrylGrad)" fill-opacity="0.48" stroke="#1e293b" stroke-width="2.6" />
+                <ellipse cx="120" cy="116" rx="88" ry="10.2" fill="#e0f2fe" fill-opacity="0.28" stroke="#ffffff" stroke-width="1.2" opacity="0.72" />
+
+                <!-- Realistischer geschwungener Wannenkörper (freistehende Designer-Acryl-/Glaswanne) -->
+                <path d="M26 115 C26 180 42 238 77 240 L163 240 C198 238 214 180 214 115 A94 13.5 0 0 1 26 115 Z"
+                  fill="url(#tubAcrylGrad)" fill-opacity="0.50" />
+
+                <!-- Dezenter verchromter Überlauf (links innen) & Bodenablauf-Stöpsel (durch das Glas sichtbar) -->
+                <g opacity="0.72">
+                  <circle cx="52" cy="144" r="4.6" fill="url(#tubChromeGrad)" stroke="#475569" stroke-width="1.2" />
+                  <circle cx="52" cy="144" r="2.2" fill="#334155" />
+                  <ellipse cx="120" cy="233.5" rx="8.5" ry="2.2" fill="url(#tubChromeGrad)" stroke="#475569" stroke-width="1.1" />
+                  <ellipse cx="120" cy="233.3" rx="4.2" ry="1.0" fill="#f8fafc" opacity="0.8" />
+                </g>
+
+                <!-- Eleganter, zurückgesetzter Boden-Sockel mit weicher Schattenfuge -->
+                <path d="M68 239 L172 239 L167 249 Q120 253 73 249 Z"
+                  fill="url(#tubBaseGrad)" stroke="#1e293b" stroke-width="2.4" stroke-linejoin="round" />
+                <path d="M71 241 Q120 245 169 241" fill="none" stroke="#475569" stroke-width="1.4" opacity="0.45" />
+
+                <!-- Saubere Außenkontur der Wannenschale -->
+                <path d="M26 115 C26 180 42 238 77 240 L163 240 C198 238 214 180 214 115"
+                  fill="none" stroke="#1e293b" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" />
+              `,
+              // Schwimmende, antippbare Quietscheente auf der Wasseroberfläche
+              floatingLayer: `<g id="badewanne-duck-layer"></g>`,
+              frontLayer: `
+                <!-- Halbtransparente Acryl-/Glas-Frontwand mit feiner 3D-Wölbung -->
+                <path d="M30 118 C32 180 46 235 78 237 L162 237 C194 235 208 180 210 118 A90 12 0 0 1 30 118 Z"
+                  fill="url(#glassFrontSheen)" pointer-events="none" />
+
+                <!-- Unterer Acryl-Schattenbogen für plastische Rundung -->
+                <path d="M52 216 C64 231 82 235 120 235 C158 235 176 231 188 216"
+                  fill="none" stroke="#94a3b8" stroke-width="2.2" stroke-linecap="round" opacity="0.34" />
+
+                <!-- Dreidimensionaler, weich gerundeter vorderer Wannenrand (Lippe) -->
+                <path d="M23 115 A97 14 0 0 0 217 115 L215 123 A95 13.5 0 0 1 25 123 Z"
+                  fill="url(#tubRimGrad)" stroke="#1e293b" stroke-width="2.2" stroke-linejoin="round" />
+                <path d="M28 117 A92 12.2 0 0 0 212 117" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" opacity="0.88" />
+                <path d="M29 122 A91 12.2 0 0 0 211 122" fill="none" stroke="#94a3b8" stroke-width="1.2" opacity="0.45" />
+
+                <!-- Realistische, weiche Acryl-Lichtreflexe an den Flanken -->
+                <path d="M40 136 C43 178 55 215 74 226" fill="none" stroke="#ffffff" stroke-width="6.5" stroke-linecap="round" opacity="0.62" />
+                <path d="M50 142 C53 176 63 209 78 219" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" opacity="0.36" />
+                <path d="M198 136 C195 178 184 215 166 226" fill="none" stroke="#bae6fd" stroke-width="3.2" stroke-linecap="round" opacity="0.46" />
+              `
+            };
+
+          default:
+            return getVesselSvgParts('glas');
+        }
+      }
+
+      /**
+       * SVG-RENDERING DES AKTIVEN GEFÄSSES
+       */
+      function renderVesselSvg(vessel, fillRatio, animatePop) {
+        const parts = getVesselSvgParts(vessel.id);
+        const clipId = `vessel-clip-${vessel.id}`;
+        const surfaceY = getSurfaceY(vessel, fillRatio);
+        const initialOpacity = fillRatio <= 0 ? '0' : '1';
+
+        currentSurfaceY = surfaceY;
+        currentFillRatio = fillRatio;
+
+        // Laufende Partikel beim Gefäßwechsel sauber zurücksetzen
+        splashParticles = [];
+        if (splashAnimFrameId) {
+          cancelAnimationFrame(splashAnimFrameId);
+          splashAnimFrameId = null;
+        }
+
+        // Aquarium-Fisch-Loop beim Gefäßwechsel sauber stoppen
+        aquariumFish = [];
+        if (aquariumAnimFrameId) {
+          cancelAnimationFrame(aquariumAnimFrameId);
+          aquariumAnimFrameId = null;
+        }
+
+        // Begleiter-Loop beim Gefäßwechsel sauber stoppen
+        glassIceCubes = [];
+        poolBall = null;
+        bathDuck = null;
+        if (companionAnimFrameId) {
+          cancelAnimationFrame(companionAnimFrameId);
+          companionAnimFrameId = null;
+        }
+
+        elVesselStage.innerHTML = `
+          <svg viewBox="0 0 240 270" class="w-full h-full overflow-visible ${animatePop ? 'animate-vessel-pop' : ''}" role="img" aria-label="${vessel.name}">
+            <defs>
+              <clipPath id="${clipId}">
+                ${parts.clipPath}
+              </clipPath>
+
+              <!-- Wasser-Farbverläufe -->
+              <linearGradient id="waterFrontGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.92" />
+                <stop offset="50%" stop-color="#0ea5e9" stop-opacity="0.95" />
+                <stop offset="100%" stop-color="#0284c7" stop-opacity="0.98" />
+              </linearGradient>
+
+              <linearGradient id="waterBackGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#7dd3fc" stop-opacity="0.72" />
+                <stop offset="100%" stop-color="#0284c7" stop-opacity="0.82" />
+              </linearGradient>
+
+              <!-- Glas- & Kunststoff-Verläufe -->
+              <linearGradient id="glassBodyGrad" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0%" stop-color="#e0f2fe" />
+                <stop offset="30%" stop-color="#ffffff" />
+                <stop offset="70%" stop-color="#f0f9ff" />
+                <stop offset="100%" stop-color="#bae6fd" />
+              </linearGradient>
+
+              <linearGradient id="petBodyGrad" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0%" stop-color="#bae6fd" />
+                <stop offset="40%" stop-color="#f0f9ff" />
+                <stop offset="100%" stop-color="#7dd3fc" />
+              </linearGradient>
+
+              <linearGradient id="gallonBodyGrad" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0%" stop-color="#7dd3fc" />
+                <stop offset="42%" stop-color="#e0f2fe" />
+                <stop offset="100%" stop-color="#38bdf8" />
+              </linearGradient>
+
+              <linearGradient id="glassFrontSheen" x1="0" y1="0" x2="1" y2="0.4">
+                <stop offset="0%" stop-color="#ffffff" stop-opacity="0.34" />
+                <stop offset="22%" stop-color="#ffffff" stop-opacity="0.06" />
+                <stop offset="78%" stop-color="#e0f2fe" stop-opacity="0.04" />
+                <stop offset="100%" stop-color="#bae6fd" stop-opacity="0.24" />
+              </linearGradient>
+
+              <linearGradient id="thickGlassBase" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#bae6fd" stop-opacity="0.55" />
+                <stop offset="100%" stop-color="#94a3b8" stop-opacity="0.45" />
+              </linearGradient>
+
+              <!-- Hochwertige Eimer-Verläufe (3D-Kunststoff, Rand, Metallbügel & Griff) -->
+              <linearGradient id="bucketBodyGrad" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0%" stop-color="#7dd3fc" />
+                <stop offset="22%" stop-color="#f0f9ff" />
+                <stop offset="55%" stop-color="#e0f2fe" />
+                <stop offset="85%" stop-color="#bae6fd" />
+                <stop offset="100%" stop-color="#38bdf8" />
+              </linearGradient>
+              <linearGradient id="bucketRimGrad" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0%" stop-color="#0284c7" />
+                <stop offset="25%" stop-color="#38bdf8" />
+                <stop offset="55%" stop-color="#7dd3fc" />
+                <stop offset="85%" stop-color="#0ea5e9" />
+                <stop offset="100%" stop-color="#0369a1" />
+              </linearGradient>
+              <linearGradient id="bucketHandleGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#38bdf8" />
+                <stop offset="48%" stop-color="#0284c7" />
+                <stop offset="100%" stop-color="#075985" />
+              </linearGradient>
+              <linearGradient id="bucketMetalGrad" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0%" stop-color="#94a3b8" />
+                <stop offset="30%" stop-color="#f8fafc" />
+                <stop offset="65%" stop-color="#cbd5e1" />
+                <stop offset="100%" stop-color="#64748b" />
+              </linearGradient>
+
+              <!-- Hochwertige Badewannen-Verläufe (Acryl, Wannenrand, Chrom-Armatur & Sockel) -->
+              <linearGradient id="tubAcrylGrad" x1="0" y1="0" x2="1" y2="0.15">
+                <stop offset="0%" stop-color="#e0f2fe" />
+                <stop offset="24%" stop-color="#ffffff" />
+                <stop offset="58%" stop-color="#f8fafc" />
+                <stop offset="86%" stop-color="#e2e8f0" />
+                <stop offset="100%" stop-color="#cbd5e1" />
+              </linearGradient>
+              <linearGradient id="tubRimGrad" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0%" stop-color="#cbd5e1" />
+                <stop offset="22%" stop-color="#ffffff" />
+                <stop offset="62%" stop-color="#f1f5f9" />
+                <stop offset="88%" stop-color="#e2e8f0" />
+                <stop offset="100%" stop-color="#94a3b8" />
+              </linearGradient>
+              <linearGradient id="tubChromeGrad" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0%" stop-color="#64748b" />
+                <stop offset="28%" stop-color="#f8fafc" />
+                <stop offset="55%" stop-color="#cbd5e1" />
+                <stop offset="82%" stop-color="#94a3b8" />
+                <stop offset="100%" stop-color="#475569" />
+              </linearGradient>
+              <linearGradient id="tubBaseGrad" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0%" stop-color="#94a3b8" />
+                <stop offset="28%" stop-color="#e2e8f0" />
+                <stop offset="70%" stop-color="#cbd5e1" />
+                <stop offset="100%" stop-color="#64748b" />
+              </linearGradient>
+
+              <!-- Realistische Eiswürfel-Verläufe (kristallklar, lichtbrechend) -->
+              <linearGradient id="iceCubeFaceGrad" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#ffffff" stop-opacity="0.88" />
+                <stop offset="45%" stop-color="#e0f2fe" stop-opacity="0.62" />
+                <stop offset="85%" stop-color="#7dd3fc" stop-opacity="0.48" />
+                <stop offset="100%" stop-color="#38bdf8" stop-opacity="0.56" />
+              </linearGradient>
+              <linearGradient id="iceCubeTopGrad" x1="0" y1="0" x2="1" y2="0.8">
+                <stop offset="0%" stop-color="#ffffff" stop-opacity="0.96" />
+                <stop offset="100%" stop-color="#bae6fd" stop-opacity="0.72" />
+              </linearGradient>
+              <radialGradient id="iceCoreFrost" cx="48%" cy="54%" r="48%">
+                <stop offset="0%" stop-color="#ffffff" stop-opacity="0.72" />
+                <stop offset="65%" stop-color="#e0f2fe" stop-opacity="0.22" />
+                <stop offset="100%" stop-color="#ffffff" stop-opacity="0" />
+              </radialGradient>
+
+              <!-- Realistische Wasserball-3D-Schattierung & Vinyl-Glanz -->
+              <radialGradient id="beachBallShade" cx="34%" cy="28%" r="72%">
+                <stop offset="0%" stop-color="#ffffff" stop-opacity="0.42" />
+                <stop offset="35%" stop-color="#ffffff" stop-opacity="0.06" />
+                <stop offset="72%" stop-color="#0f172a" stop-opacity="0.10" />
+                <stop offset="100%" stop-color="#0f172a" stop-opacity="0.34" />
+              </radialGradient>
+              <radialGradient id="beachBallWaterBounce" cx="55%" cy="94%" r="45%">
+                <stop offset="0%" stop-color="#bae6fd" stop-opacity="0.42" />
+                <stop offset="100%" stop-color="#bae6fd" stop-opacity="0" />
+              </radialGradient>
+
+              <!-- Realistische Quietscheenten-Verläufe & Eintauch-Clip -->
+              <radialGradient id="duckBodyGrad" cx="35%" cy="25%" r="75%">
+                <stop offset="0%" stop-color="#fef08a" />
+                <stop offset="48%" stop-color="#facc15" />
+                <stop offset="100%" stop-color="#eab308" />
+              </radialGradient>
+              <linearGradient id="duckBeakGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#fdba74" />
+                <stop offset="55%" stop-color="#fb923c" />
+                <stop offset="100%" stop-color="#ea580c" />
+              </linearGradient>
+              <clipPath id="duck-submerge-clip">
+                <rect x="-34" y="-44" width="68" height="47" />
+              </clipPath>
+
+              <!-- Deckel-Verläufe -->
+              <linearGradient id="blueCapGrad" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0%" stop-color="#38bdf8" />
+                <stop offset="50%" stop-color="#0ea5e9" />
+                <stop offset="100%" stop-color="#0369a1" />
+              </linearGradient>
+
+              <linearGradient id="metalCapGrad" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0%" stop-color="#f1f5f9" />
+                <stop offset="45%" stop-color="#cbd5e1" />
+                <stop offset="100%" stop-color="#94a3b8" />
+              </linearGradient>
+
+              <linearGradient id="redCapGrad" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0%" stop-color="#f87171" />
+                <stop offset="50%" stop-color="#ef4444" />
+                <stop offset="100%" stop-color="#b91c1c" />
+              </linearGradient>
+
+              <!-- Aquarium-Naturverläufe für Algen, Steine & Kiesbett -->
+              <linearGradient id="aqKelpDeep" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#4ade80" />
+                <stop offset="45%" stop-color="#16a34a" />
+                <stop offset="100%" stop-color="#14532d" />
+              </linearGradient>
+              <linearGradient id="aqKelpBright" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#86efac" />
+                <stop offset="55%" stop-color="#22c55e" />
+                <stop offset="100%" stop-color="#15803d" />
+              </linearGradient>
+              <linearGradient id="aqSandGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#e7d7b8" />
+                <stop offset="55%" stop-color="#cbb48c" />
+                <stop offset="100%" stop-color="#a89068" />
+              </linearGradient>
+              <linearGradient id="aqStoneGrey" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#cbd5e1" />
+                <stop offset="55%" stop-color="#94a3b8" />
+                <stop offset="100%" stop-color="#475569" />
+              </linearGradient>
+              <linearGradient id="aqStoneWarm" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#d7c2a8" />
+                <stop offset="55%" stop-color="#a1887f" />
+                <stop offset="100%" stop-color="#5d4037" />
+              </linearGradient>
+              <linearGradient id="aqStoneDark" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#94a3b8" />
+                <stop offset="55%" stop-color="#64748b" />
+                <stop offset="100%" stop-color="#334155" />
+              </linearGradient>
+            </defs>
+
+            <!-- 1. Rückseite & Kontur des Gefäßes -->
+            <g pointer-events="none">
+              ${parts.backLayer}
+            </g>
+
+            <!-- 2. Geclippter Innenraum: Animiertes Wasser (mit Kipp-Ebene) + Bläschen + optionale Deko/Fische/Eiswürfel + STRIKT GECLIPPTE SPRITZER -->
+            <g clip-path="url(#${clipId})">
+              <g id="water-group" class="water-group" pointer-events="none" style="transform: translateY(${surfaceY.toFixed(1)}px); opacity: ${initialOpacity};">
+                <g id="water-tilt" transform="rotate(${currentTiltDeg.toFixed(2)}, 120, 6)">
+                  <g id="water-slosh">
+                    <path class="wave-back" fill="url(#waterBackGrad)"
+                      d="M-240 4 Q-210 -4 -180 4 T-120 4 T-60 4 T0 4 T60 4 T120 4 T180 4 T240 4 T300 4 T360 4 T420 4 T480 4 T540 4 T600 4 T660 4 T720 4 L720 360 L-240 360 Z" />
+                    <path class="wave-front" fill="url(#waterFrontGrad)"
+                      d="M-240 6 Q-210 14 -180 6 T-120 6 T-60 6 T0 6 T60 6 T120 6 T180 6 T240 6 T300 6 T360 6 T420 6 T480 6 T540 6 T600 6 T660 6 T720 6 L720 360 L-240 360 Z" />
+                    <circle class="bubble-1" cx="96" cy="95" r="3.2" fill="#e0f2fe" />
+                    <circle class="bubble-2" cx="128" cy="115" r="2.4" fill="#ffffff" />
+                    <circle class="bubble-3" cx="144" cy="88" r="2.8" fill="#e0f2fe" />
+                    <circle class="bubble-4" cx="110" cy="128" r="2.0" fill="#ffffff" />
+                  </g>
+                </g>
+              </g>
+              ${parts.innerOverlay || ''}
+              <!-- Spritzer liegen strikt innerhalb des Gefäß-ClipPaths -->
+              <g id="splash-layer" pointer-events="none"></g>
+            </g>
+
+            <!-- 2b. Schwimmende Oberflächen-Begleiter (Wasserball & Quietscheente, nicht am oberen Rand abgeschnitten) -->
+            ${parts.floatingLayer || ''}
+
+            <!-- 3. Halbtransparente Glas-/Plastik-Frontebene & Glanzkanten (blockiert keine Klicks auf Begleiter/Fische) -->
+            <g pointer-events="none">
+              ${parts.frontLayer}
+            </g>
+          </svg>
+        `;
+
+        currentRenderedVesselId = vessel.id;
+
+        if (vessel.id === 'aquarium') {
+          initAquariumLife(surfaceY);
+        } else if (vessel.id === 'glas') {
+          initGlassIceCubes(surfaceY, fillRatio);
+        } else if (vessel.id === 'planschbecken') {
+          initPoolBall(surfaceY, fillRatio);
+        } else if (vessel.id === 'badewanne') {
+          initBathDuck(surfaceY, fillRatio);
+        }
+      }
+
+      /**
+       * SCHWIMMENDE BEGLEITER: EISWÜRFEL (GLAS), WASSERBALL (PLANSCHBECKEN) & QUIETSCHEENTE (BADEWANNE)
+       */
+      function startCompanionLoop() {
+        if (!companionAnimFrameId) {
+          lastCompanionTimestamp = 0;
+          companionAnimFrameId = requestAnimationFrame(animateCompanionLoop);
+        }
+      }
+
+      // Hilfsfunktion: Berechnet die exakte Wellenhöhe & -neigung der vorderen Wasserwelle an Position x
+      function getFrontWaveAt(x, timeSec) {
+        // wave-front bewegt sich -240px in 3.4s, Wellenlänge = 120px, Amplitude ~ 3.8px um y = +6
+        const phase = ((x + (timeSec * 240) / 3.4) / 120) * Math.PI * 2;
+        return {
+          yOffset: Math.sin(phase) * 3.6,
+          slopeAngle: Math.cos(phase) * 6.8
+        };
+      }
+
+      // 1. Realistische, facettierte Eiswürfel im ersten Glas
+      function initGlassIceCubes(surfaceY, fillRatio) {
+        const layer = document.getElementById('glas-ice-layer');
+        if (!layer) return;
+
+        const svgNS = 'http://www.w3.org/2000/svg';
+        const specs = [
+          { x: 99,  scale: 0.94, baseRot: -15, phase: 0.2 },
+          { x: 120, scale: 1.04, baseRot: 12,  phase: 2.1 },
+          { x: 141, scale: 0.88, baseRot: -9,  phase: 4.0 }
+        ];
+
+        glassIceCubes = specs.map(function (s) {
+          const g = document.createElementNS(svgNS, 'g');
+          g.innerHTML = `
+            <g transform="scale(${s.scale})">
+              <!-- Zarter Unterwasser-Schimmer unter dem Eiswürfel -->
+              <ellipse cx="0" cy="7.2" rx="7.5" ry="2.2" fill="#0369a1" opacity="0.18" />
+              <!-- Leicht organisch abgeschmolzener 3D-Eiswürfelkörper -->
+              <path d="M-7.2 -4.6 C-7.4 -7.0 -5.2 -7.8 -2.2 -7.8 L3.6 -7.6 C6.2 -7.5 7.6 -6.0 7.6 -3.4 L7.4 3.4 C7.3 6.2 5.8 7.5 3.0 7.6 L-3.4 7.5 C-6.2 7.4 -7.5 5.8 -7.5 3.0 Z"
+                fill="url(#iceCubeFaceGrad)" stroke="#bae6fd" stroke-width="0.95" />
+              <!-- Obere angeschrägte Eis-Facette (Lichtfang) -->
+              <path d="M-6.4 -4.5 C-6.3 -6.4 -4.6 -7.0 -2.2 -7.0 L3.4 -6.8 C5.4 -6.7 6.5 -5.8 6.4 -4.2 L4.4 -2.2 C2.0 -1.6 -2.2 -1.6 -4.8 -2.2 Z"
+                fill="url(#iceCubeTopGrad)" />
+              <!-- Frostiger, milchiger Kern (eingeschlossene Kälte) -->
+              <ellipse cx="-0.4" cy="0.8" rx="4.6" ry="3.8" fill="url(#iceCoreFrost)" />
+              <!-- Zarte innere Lichtbrechungs-Kanten -->
+              <path d="M-4.6 -2.0 L-4.5 4.6 Q-0.5 5.8 4.4 4.8 L4.6 -2.0"
+                fill="none" stroke="#ffffff" stroke-width="0.65" stroke-opacity="0.52" stroke-linejoin="round" />
+              <path d="M-5.8 5.2 Q0 6.8 5.6 5.0"
+                fill="none" stroke="#0284c7" stroke-width="0.9" stroke-opacity="0.32" stroke-linecap="round" />
+              <!-- Winzige eingeschlossene Luftbläschen im Eis -->
+              <circle cx="-2.1" cy="0.6" r="0.85" fill="#ffffff" opacity="0.85" />
+              <circle cx="1.6" cy="2.1" r="0.65" fill="#ffffff" opacity="0.75" />
+              <circle cx="0.5" cy="-0.8" r="0.5" fill="#ffffff" opacity="0.8" />
+              <!-- Knackige Spiegelreflexe an der oberen Kante -->
+              <path d="M-5.2 -5.4 Q-1.5 -6.2 3.2 -5.6" fill="none" stroke="#ffffff" stroke-width="1.35" stroke-linecap="round" opacity="0.92" />
+              <path d="M-5.8 -3.2 L-5.7 2.2" fill="none" stroke="#ffffff" stroke-width="1.05" stroke-linecap="round" opacity="0.72" />
+            </g>
+          `;
+          g.setAttribute('opacity', fillRatio <= 0 ? '0' : '0.96');
+          layer.appendChild(g);
+
+          return {
+            el: g,
+            homeX: s.x,
+            x: s.x,
+            vx: 0,
+            y: surfaceY + 7,
+            offsetY: 0,
+            vy: 0,
+            baseRot: s.baseRot,
+            rotOffset: 0,
+            vRot: 0,
+            phase: s.phase
+          };
+        });
+
+        startCompanionLoop();
+      }
+
+      function plungeGlassIceCubes() {
+        if (currentRenderedVesselId !== 'glas' || glassIceCubes.length === 0) return;
+        for (let i = 0; i < glassIceCubes.length; i++) {
+          const cube = glassIceCubes[i];
+          // Kräftiger Impuls nach unten ins Wasser -> Auftrieb lässt sie wieder hochploppen
+          cube.vy = 95 + Math.random() * 55;
+          cube.vRot = (Math.random() - 0.5) * 140;
+        }
+      }
+
+      // 2. Größerer, realistisch-detailreicher Wasserball im Planschbecken
+      function initPoolBall(surfaceY, fillRatio) {
+        const layer = document.getElementById('planschbecken-ball-layer');
+        if (!layer) return;
+
+        const svgNS = 'http://www.w3.org/2000/svg';
+        const g = document.createElementNS(svgNS, 'g');
+        g.setAttribute('style', 'cursor: pointer;');
+        g.setAttribute('opacity', fillRatio <= 0 ? '0' : '1');
+
+        // Weicher Kontakt-Schatten & Wasser-Ring unter dem Ball (reagiert beim Hüpfen)
+        const shadowEl = document.createElementNS(svgNS, 'g');
+        shadowEl.innerHTML = `
+          <ellipse cx="0" cy="17.5" rx="16.5" ry="3.4" fill="#0369a1" opacity="0.24" />
+          <ellipse cx="0" cy="17.5" rx="19.5" ry="4.4" fill="none" stroke="#e0f2fe" stroke-width="1.1" opacity="0.58" />
+        `;
+
+        // Ball-Container (bewegt sich beim Hüpfen nach oben)
+        const ballMoveGroup = document.createElementNS(svgNS, 'g');
+
+        // Rotierende Farbfelder mit sphärisch gewölbten Meridian-Kurven
+        const spinGroup = document.createElementNS(svgNS, 'g');
+        spinGroup.innerHTML = `
+          <clipPath id="beach-ball-clip">
+            <circle cx="0" cy="0" r="19" />
+          </clipPath>
+          <g clip-path="url(#beach-ball-clip)">
+            <!-- Basis Weiß -->
+            <circle cx="0" cy="0" r="19" fill="#f8fafc" />
+            <!-- 6 sphärisch gewölbte Vinyl-Segmente (klassischer Strandball: Rot, Weiß, Gelb, Weiß, Blau, Weiß/Grün) -->
+            <path d="M0 0 C-2 -8 -8 -14 -14 -17 A21 21 0 0 1 7 -19 C4 -12 2 -6 0 0 Z" fill="#ef4444" />
+            <path d="M0 0 C6 -6 14 -10 19 -8 A21 21 0 0 1 16 14 C10 10 5 5 0 0 Z" fill="#facc15" />
+            <path d="M0 0 C2 7 2 14 -3 20 A21 21 0 0 1 -19 5 C-12 4 -6 2 0 0 Z" fill="#0ea5e9" />
+            <!-- Dezente Vinyl-Schweißnähte zwischen den Segmenten -->
+            <g fill="none" stroke="#0f172a" stroke-width="0.65" stroke-opacity="0.22">
+              <path d="M0 0 C-2 -8 -8 -14 -14 -17" />
+              <path d="M0 0 C2 -6 4 -12 7 -19" />
+              <path d="M0 0 C6 -6 14 -10 19 -8" />
+              <path d="M0 0 C5 5 10 10 16 14" />
+              <path d="M0 0 C2 7 2 14 -3 20" />
+              <path d="M0 0 C-6 2 -12 4 -19 5" />
+            </g>
+            <!-- Realistischer weißer Pol-Flicken in der Mitte -->
+            <circle cx="0" cy="0" r="4.6" fill="#ffffff" stroke="#94a3b8" stroke-width="0.9" />
+            <circle cx="-0.8" cy="-0.8" r="2.2" fill="#f1f5f9" opacity="0.6" />
+          </g>
+        `;
+
+        // Fixierte 3D-Beleuchtung, Wasser-Reflexion & glänzendes Vinyl-Highlight (dreht sich nicht mit!)
+        const lightingGroup = document.createElementNS(svgNS, 'g');
+        lightingGroup.setAttribute('pointer-events', 'none');
+        lightingGroup.innerHTML = `
+          <!-- Großzügige, unsichtbare Touch-Fläche -->
+          <circle cx="0" cy="0" r="27" fill="transparent" pointer-events="all" />
+          <!-- Sphärische 3D-Schattierung -->
+          <circle cx="0" cy="0" r="19" fill="url(#beachBallShade)" />
+          <!-- Zartes blaues Wasser-Streulicht an der Unterseite -->
+          <circle cx="0" cy="0" r="19" fill="url(#beachBallWaterBounce)" />
+          <!-- Glänzender Vinyl-Lichtbogen oben links -->
+          <path d="M-12.5 -7.5 A14.5 14.5 0 0 1 -3.5 -14.2" fill="none" stroke="#ffffff" stroke-width="3.2" stroke-linecap="round" opacity="0.72" />
+          <ellipse cx="-8.8" cy="-10.2" rx="4.2" ry="2.1" transform="rotate(-38 -8.8 -10.2)" fill="#ffffff" opacity="0.78" />
+          <circle cx="-13.6" cy="-3.4" r="1.2" fill="#ffffff" opacity="0.6" />
+          <!-- Feine, saubere Außenkontur -->
+          <circle cx="0" cy="0" r="19" fill="none" stroke="#1e293b" stroke-width="1.9" />
+        `;
+
+        ballMoveGroup.appendChild(spinGroup);
+        ballMoveGroup.appendChild(lightingGroup);
+        g.appendChild(shadowEl);
+        g.appendChild(ballMoveGroup);
+        layer.appendChild(g);
+
+        poolBall = {
+          el: g,
+          moveEl: ballMoveGroup,
+          spinEl: spinGroup,
+          shadowEl: shadowEl,
+          x: 138,
+          y: surfaceY - 8,
+          vx: 13,
+          hopOffsetY: 0,
+          hopVy: 0,
+          rot: 0,
+          vRot: 18
+        };
+
+        g.addEventListener('pointerdown', function (e) {
+          e.stopPropagation();
+          if (!poolBall) return;
+          poolBall.hopVy = -205;
+          poolBall.vRot = (poolBall.vx >= 0 ? 1 : -1) * (165 + Math.random() * 90);
+          poolBall.vx = (Math.random() < 0.5 ? -1 : 1) * (14 + Math.random() * 12);
+          triggerHaptic(10);
+          playBeachBallSound();
+        });
+
+        startCompanionLoop();
+      }
+
+      // 3. Nette gelbe Quietscheente in der Badewanne (physikalisch in die Wasserwelle eingebettet + 4 Quack-Töne)
+      function initBathDuck(surfaceY, fillRatio) {
+        const layer = document.getElementById('badewanne-duck-layer');
+        if (!layer) return;
+
+        const svgNS = 'http://www.w3.org/2000/svg';
+        const g = document.createElementNS(svgNS, 'g');
+        g.setAttribute('style', 'cursor: pointer;');
+        g.setAttribute('opacity', fillRatio <= 0 ? '0' : '1');
+
+        // 1. Hinterer Wasser-Ring (liegt direkt auf der Wasseroberfläche bei y = 0)
+        const backRipple = document.createElementNS(svgNS, 'g');
+        backRipple.setAttribute('pointer-events', 'none');
+        backRipple.innerHTML = `
+          <ellipse cx="0" cy="1.8" rx="18.5" ry="3.2" fill="#0284c7" opacity="0.22" />
+          <path d="M-19 1.6 Q-9 -0.8 0 1.4 T19 1.6" fill="none" stroke="#e0f2fe" stroke-width="1.2" stroke-linecap="round" opacity="0.7" />
+        `;
+
+        // 2. Geclippter Bereich: Alles unterhalb der Wasserlinie (y > 3) taucht realistisch ins Wasser ab
+        const clipHolder = document.createElementNS(svgNS, 'g');
+        clipHolder.setAttribute('clip-path', 'url(#duck-submerge-clip)');
+
+        const inner = document.createElementNS(svgNS, 'g');
+        inner.innerHTML = `
+          <!-- Schwanz & runder Entenkörper (Unterbauch sitzt leicht IM Wasser bei y = +5.5) -->
+          <path d="M-15 -2.5 C-18.5 -5.8 -17 -10 -12.8 -8.8 C-9.5 -7.8 -6.2 -5.8 -2 -5.8 C5.5 -5.8 13 -3.5 14 0.8 C14.5 5.2 7.5 6.8 -2 6.8 C-10.5 6.8 -16 3.2 -15 -2.5 Z"
+            fill="url(#duckBodyGrad)" stroke="#1e293b" stroke-width="1.75" stroke-linejoin="round" />
+          <!-- Zarter Lichtreflex auf dem Rücken -->
+          <path d="M-11 -4.8 Q-4 -4.5 3 -3.8" fill="none" stroke="#fef9c3" stroke-width="1.6" stroke-linecap="round" opacity="0.75" />
+          <!-- Kleiner freundlicher Flügel -->
+          <path d="M-7.5 -1.4 C-3.2 -3.4 3.2 -2.8 5.4 0.4 C3.2 3.2 -3.2 3.6 -7.5 1.4 Z"
+            fill="#fde047" stroke="#ca8a04" stroke-width="1.25" stroke-linejoin="round" />
+          <!-- Runder Kopf -->
+          <circle cx="6.8" cy="-11.2" r="7.7" fill="url(#duckBodyGrad)" stroke="#1e293b" stroke-width="1.75" />
+          <!-- Niedlicher Haarschopf -->
+          <path d="M5.2 -18.5 C6.2 -21.8 9 -21.2 8.4 -18.3" fill="none" stroke="#1e293b" stroke-width="1.45" stroke-linecap="round" />
+          <!-- Orangener Schnabel mit leichter Kontur -->
+          <path d="M13.5 -11.6 C18.2 -12.2 19.8 -10.1 19 -8.7 C18.1 -7.3 15 -7.5 13 -8.6 Z"
+            fill="url(#duckBeakGrad)" stroke="#1e293b" stroke-width="1.45" stroke-linejoin="round" />
+          <path d="M14.2 -9.8 Q16.6 -9.4 18.2 -9.8" fill="none" stroke="#9a3412" stroke-width="0.8" opacity="0.55" />
+          <!-- Freundliches Auge mit Glanzpunkt & zarte Wange -->
+          <circle cx="9.6" cy="-12.3" r="1.55" fill="#0f172a" />
+          <circle cx="10.1" cy="-12.8" r="0.52" fill="#ffffff" />
+          <ellipse cx="10.2" cy="-9.1" rx="1.9" ry="1.05" fill="#fb7185" opacity="0.48" />
+          <!-- Glanzlicht auf dem Kopf -->
+          <ellipse cx="4.3" cy="-14.4" rx="2.4" ry="1.15" transform="rotate(-25 4.3 -14.4)" fill="#ffffff" opacity="0.72" />
+        `;
+        clipHolder.appendChild(inner);
+
+        // 3. Vorderer Wasser-Saum, der direkt über dem unteren Entenbauch schwappt (verbindet Ente & Welle)
+        const frontWaterLap = document.createElementNS(svgNS, 'g');
+        frontWaterLap.setAttribute('pointer-events', 'none');
+        frontWaterLap.innerHTML = `
+          <path d="M-19 2.4 Q-9.5 4.6 0 2.6 T19 2.4 L17 6.8 Q0 8.2 -17 6.8 Z" fill="#38bdf8" fill-opacity="0.46" />
+          <path d="M-17.5 2.4 Q-8.5 4.6 0 2.5 T17.5 2.4" fill="none" stroke="#e0f2fe" stroke-width="1.5" stroke-linecap="round" opacity="0.86" />
+          <path d="M-11 4.6 Q0 5.9 11 4.6" fill="none" stroke="#ffffff" stroke-width="1" stroke-linecap="round" opacity="0.52" />
+        `;
+
+        // 4. Großzügige, unsichtbare Touch-Fläche für leichtes Antippen
+        const hitTarget = document.createElementNS(svgNS, 'circle');
+        hitTarget.setAttribute('cx', '0');
+        hitTarget.setAttribute('cy', '-8');
+        hitTarget.setAttribute('r', '26');
+        hitTarget.setAttribute('fill', 'transparent');
+
+        g.appendChild(backRipple);
+        g.appendChild(clipHolder);
+        g.appendChild(frontWaterLap);
+        g.appendChild(hitTarget);
+        layer.appendChild(g);
+
+        bathDuck = {
+          el: g,
+          innerEl: inner,
+          x: 112,
+          y: surfaceY + 6,
+          vx: 11,
+          dir: 1,
+          diveOffsetY: 0,
+          diveVy: 0,
+          tilt: 0
+        };
+
+        g.addEventListener('pointerdown', function (e) {
+          e.stopPropagation();
+          if (!bathDuck) return;
+          // Kurz realistisch ins Wasser eintauchen & nächsten Quack-Ton abspielen
+          bathDuck.diveVy = 108;
+          bathDuck.tilt = -13;
+          triggerHaptic(12);
+          playQuackSound();
+        });
+
+        startCompanionLoop();
+      }
+
+      // Gemeinsamer Animationsloop für Eiswürfel, Wasserball und Quietscheente (inkl. Kipp-Mitrutschen)
+      function animateCompanionLoop(timestamp) {
+        const hasActive =
+          (currentRenderedVesselId === 'glas' && glassIceCubes.length > 0) ||
+          (currentRenderedVesselId === 'planschbecken' && poolBall !== null) ||
+          (currentRenderedVesselId === 'badewanne' && bathDuck !== null);
+
+        if (!hasActive) {
+          companionAnimFrameId = null;
+          return;
+        }
+
+        if (!lastCompanionTimestamp) lastCompanionTimestamp = timestamp;
+        const dt = Math.min(0.05, (timestamp - lastCompanionTimestamp) / 1000);
+        lastCompanionTimestamp = timestamp;
+        const t = timestamp / 1000;
+        const tiltRad = (currentTiltDeg * Math.PI) / 180;
+
+        // 1. Eiswürfel im Glas (gleiten beim Kippen realistisch mit der Wasserlinie mit)
+        if (currentRenderedVesselId === 'glas' && glassIceCubes.length > 0) {
+          const isVisible = currentFillRatio > 0;
+          const targetBaseY = currentSurfaceY + 7;
+
+          for (let i = 0; i < glassIceCubes.length; i++) {
+            const c = glassIceCubes[i];
+            c.el.setAttribute('opacity', isVisible ? '0.96' : '0');
+
+            // Sanft dem aktuellen Wasserstand folgen
+            c.y += (targetBaseY - c.y) * Math.min(1, dt * 10);
+
+            // Horizontales Mitrutschen bei Neigung + sanftes Zurückdriften in der Waagerechten
+            const slideTargetX = c.homeX + Math.sin(tiltRad) * 32;
+            const slideAcc = (slideTargetX - c.x) * 14 - c.vx * 4.5;
+            c.vx += slideAcc * dt;
+            c.x += c.vx * dt;
+            if (c.x < 91) {
+              c.x = 91;
+              c.vx = Math.max(0, c.vx);
+            } else if (c.x > 149) {
+              c.x = 149;
+              c.vx = Math.min(0, c.vx);
+            }
+
+            // Auftrieb-Feder für das Untertauchen & Hochploppen
+            const springK = 88;
+            const damping = 5.4;
+            const ay = -springK * c.offsetY - damping * c.vy;
+            c.vy += ay * dt;
+            c.offsetY += c.vy * dt;
+
+            // Dreh-Dämpfung
+            const aRot = -36 * c.rotOffset - 4.8 * c.vRot;
+            c.vRot += aRot * dt;
+            c.rotOffset += c.vRot * dt;
+
+            const wave = getFrontWaveAt(c.x, t);
+            const swayX = Math.cos(t * 1.4 + c.phase) * 1.2;
+            const tiltDeltaY = getTiltedSurfaceDeltaY(c.x);
+            const finalY = Math.min(225, c.y + tiltDeltaY + c.offsetY + wave.yOffset * 0.55);
+            const finalRot = c.baseRot + c.rotOffset + wave.slopeAngle * 0.65 + currentTiltDeg * 0.85;
+
+            c.el.setAttribute(
+              'transform',
+              `translate(${(c.x + swayX).toFixed(1)}, ${finalY.toFixed(1)}) rotate(${finalRot.toFixed(1)})`
+            );
+          }
+        }
+
+        // 2. Größerer, realistischer Wasserball im Planschbecken (treibt bei Neigung mit)
+        if (currentRenderedVesselId === 'planschbecken' && poolBall) {
+          const b = poolBall;
+          b.el.setAttribute('opacity', currentFillRatio > 0 ? '1' : '0');
+
+          const targetBaseY = currentSurfaceY - 7;
+          b.y += (targetBaseY - b.y) * Math.min(1, dt * 10);
+
+          // Sanftes Treiben + Kipp-Beschleunigung auf der Wasseroberfläche
+          if (Math.abs(currentTiltDeg) > 0.5) {
+            b.vx += Math.sin(tiltRad) * 95 * dt;
+            b.vx = Math.max(-52, Math.min(52, b.vx));
+          }
+          b.x += b.vx * dt;
+          if (b.x < 68) {
+            b.x = 68;
+            b.vx = Math.abs(b.vx) * 0.7;
+          } else if (b.x > 172) {
+            b.x = 172;
+            b.vx = -Math.abs(b.vx) * 0.7;
+          }
+
+          // Hüpf-Physik bei Klick (Schwerkraft + leichter Abpraller auf dem Wasser)
+          if (b.hopOffsetY < 0 || b.hopVy < 0) {
+            b.hopVy += 540 * dt;
+            b.hopOffsetY += b.hopVy * dt;
+            if (b.hopOffsetY > 0) {
+              b.hopOffsetY = 0;
+              if (b.hopVy > 65) {
+                b.hopVy = -b.hopVy * 0.34;
+              } else {
+                b.hopVy = 0;
+              }
+            }
+          }
+
+          // Sanfte Drehung auf dem Wasser (und schneller beim Hüpfen)
+          const targetVRot = b.vx * 1.2;
+          b.vRot += (targetVRot - b.vRot) * Math.min(1, dt * 3.5);
+          b.rot = (b.rot + b.vRot * dt) % 360;
+
+          const wave = getFrontWaveAt(b.x, t);
+          const surfaceBob = b.hopOffsetY === 0 ? wave.yOffset * 0.72 : 0;
+          const tiltDeltaY = getTiltedSurfaceDeltaY(b.x);
+
+          b.el.setAttribute(
+            'transform',
+            `translate(${b.x.toFixed(1)}, ${(b.y + tiltDeltaY + surfaceBob).toFixed(1)})`
+          );
+          b.moveEl.setAttribute(
+            'transform',
+            `translate(0, ${b.hopOffsetY.toFixed(1)})`
+          );
+          b.spinEl.setAttribute('transform', `rotate(${b.rot.toFixed(1)})`);
+
+          // Kontakt-Schatten auf dem Wasser schrumpft leicht beim Hochhüpfen
+          const hopRatio = Math.min(1, Math.abs(b.hopOffsetY) / 48);
+          const shadowScale = 1 - hopRatio * 0.42;
+          const shadowOpacity = 1 - hopRatio * 0.65;
+          b.shadowEl.setAttribute('transform', `scale(${shadowScale.toFixed(2)}, ${shadowScale.toFixed(2)})`);
+          b.shadowEl.setAttribute('opacity', shadowOpacity.toFixed(2));
+        }
+
+        // 3. Quietscheente in der Badewanne (direkt an die geneigte Wasserwelle gekoppelt + rutscht mit)
+        if (currentRenderedVesselId === 'badewanne' && bathDuck) {
+          const d = bathDuck;
+          d.el.setAttribute('opacity', currentFillRatio > 0 ? '1' : '0');
+
+          // Exakte Höhe der vorderen Wasserlinie (surfaceY + 6)
+          const targetBaseY = currentSurfaceY + 6;
+          d.y += (targetBaseY - d.y) * Math.min(1, dt * 11);
+
+          // Gemütliches Schwimmen + sanftes Mitrutschen beim Kippen
+          if (Math.abs(currentTiltDeg) > 0.5) {
+            d.vx += Math.sin(tiltRad) * 85 * dt;
+            d.vx = Math.max(-46, Math.min(46, d.vx));
+          } else {
+            // Zurück zu gemütlichem Grundtempo
+            const cruise = (d.vx >= 0 ? 1 : -1) * 11;
+            d.vx += (cruise - d.vx) * Math.min(1, dt * 2.5);
+          }
+
+          d.x += d.vx * dt;
+          if (d.x < 82) {
+            d.x = 82;
+            d.vx = Math.abs(d.vx) * 0.65;
+          } else if (d.x > 158) {
+            d.x = 158;
+            d.vx = -Math.abs(d.vx) * 0.65;
+          }
+          if (Math.abs(d.vx) > 1.5) {
+            d.dir = d.vx >= 0 ? 1 : -1;
+          }
+
+          // Feder-Dämpfer für das Eintauchen & Auftauchen bei Klick
+          const aDive = -115 * d.diveOffsetY - 6.6 * d.diveVy;
+          d.diveVy += aDive * dt;
+          d.diveOffsetY += d.diveVy * dt;
+          d.tilt += (0 - d.tilt) * Math.min(1, dt * 6);
+
+          // Wellenhöhe, Wellenneigung & Handy-Kippwinkel exakt an der Position der Ente
+          const wave = getFrontWaveAt(d.x, t);
+          const tiltDeltaY = getTiltedSurfaceDeltaY(d.x);
+          const rock = wave.slopeAngle * d.dir + d.tilt;
+
+          // Wasserlinie + Clip richten sich exakt parallel zur geneigten Wasseroberfläche aus
+          d.el.setAttribute(
+            'transform',
+            `translate(${d.x.toFixed(1)}, ${(d.y + tiltDeltaY + wave.yOffset).toFixed(1)}) rotate(${currentTiltDeg.toFixed(1)})`
+          );
+          // Entenkörper taucht innerhalb des Wasserlinien-Clips ein und wiegt sich in der Welle
+          d.innerEl.setAttribute(
+            'transform',
+            `translate(0, ${d.diveOffsetY.toFixed(1)}) scale(${d.dir}, 1) rotate(${rock.toFixed(1)})`
+          );
+        }
+
+        companionAnimFrameId = requestAnimationFrame(animateCompanionLoop);
+      }
+
+      /**
+       * AQUARIUM-LEBEN: WASSERABHÄNGIGE PFLANZEN & ANTIPPBARE 2D-FISCHE (STRIKT IM WASSERBEREICH)
+       */
+      function updateAquariumPlants(surfaceY) {
+        currentAquariumSurfaceY = surfaceY;
+        const plants = document.querySelectorAll('#aquarium-deco-layer .aq-plant');
+        plants.forEach(function (plant) {
+          const tipY = Number(plant.getAttribute('data-tip-y'));
+          const swayType = plant.getAttribute('data-sway') === 'b' ? 'is-submerged-b' : 'is-submerged-a';
+          const isFullySubmerged = Number.isFinite(tipY) && surfaceY <= tipY;
+          plant.classList.toggle(swayType, isFullySubmerged);
+        });
+      }
+
+      function initAquariumLife(surfaceY) {
+        updateAquariumPlants(surfaceY);
+
+        const fishLayer = document.getElementById('aquarium-fish-layer');
+        if (!fishLayer) return;
+
+        const svgNS = 'http://www.w3.org/2000/svg';
+        const minX = 48;
+        const maxX = 192;
+        const bottomLimitY = 217;
+        const topLimitY = Math.min(bottomLimitY - 8, Math.max(106, surfaceY + 12));
+
+        const fishSpecs = [
+          {
+            scale: 1.02,
+            speed: 23,
+            svg: `
+              <g class="fish-tail">
+                <path d="M-7.5 0 C-11 -3.8 -14.5 -5.2 -14.8 -4.4 C-13.5 -1.8 -13.5 1.8 -14.8 4.4 C-14.5 5.2 -11 3.8 -7.5 0 Z"
+                  fill="#ea580c" fill-opacity="0.9" stroke="#1e293b" stroke-width="0.85" stroke-linejoin="round" />
+                <line x1="-9.5" y1="0" x2="-13.6" y2="-2.4" stroke="#fed7aa" stroke-width="0.5" opacity="0.7" />
+                <line x1="-9.5" y1="0" x2="-13.6" y2="2.4" stroke="#fed7aa" stroke-width="0.5" opacity="0.7" />
+              </g>
+              <path d="M-4.5 -4.4 C-2 -8.6 3.5 -8.2 5.2 -3.8 Z" fill="#f97316" stroke="#1e293b" stroke-width="0.8" stroke-linejoin="round" />
+              <path d="M-3.5 4.2 C-2 7.2 1.8 7.0 2.8 4.2 Z" fill="#ea580c" stroke="#1e293b" stroke-width="0.75" />
+              <path d="M-8.2 0 C-6.5 -5.4 2.5 -6.2 9.2 -0.6 C9.6 -0.2 9.6 0.5 9.0 0.9 C3.0 6.0 -6.2 5.4 -8.2 0 Z"
+                fill="#fb923c" stroke="#1e293b" stroke-width="0.95" />
+              <path d="M-6.8 1.4 C-2 4.6 4 4.2 8.2 0.8 C3.8 3.0 -2.5 3.0 -6.8 1.4 Z" fill="#fed7aa" opacity="0.65" />
+              <path d="M-6.2 -2.2 C-1.5 -5.0 3.8 -4.8 7.8 -1.4 C3.5 -3.4 -2 -3.4 -6.2 -2.2 Z" fill="#c2410c" opacity="0.32" />
+              <path d="M-2.2 -4.9 C0.4 -1.6 0.4 1.6 -2.2 4.9 C-0.4 4.8 0.8 4.4 1.2 4.2 C2.8 1.5 2.8 -1.5 1.2 -4.4 C0.4 -4.7 -1 -4.9 -2.2 -4.9 Z"
+                fill="#ffffff" stroke="#1e293b" stroke-width="0.55" />
+              <path d="M4.2 -3.8 C5.5 -1.4 5.5 1.4 4.2 3.8 C5.2 3.4 5.8 3.0 6.1 2.7 C7.0 1.0 7.0 -1.0 6.1 -2.8 C5.6 -3.2 4.9 -3.6 4.2 -3.8 Z"
+                fill="#ffffff" stroke="#1e293b" stroke-width="0.5" />
+              <path d="M1.2 1.2 C-0.8 3.6 -3.2 3.2 -2.4 1.0 Z" fill="#fdba74" fill-opacity="0.85" stroke="#1e293b" stroke-width="0.6" />
+              <path d="M4.0 -1.8 Q2.8 0 4.0 1.8" fill="none" stroke="#9a3412" stroke-width="0.65" opacity="0.7" />
+              <circle cx="6.2" cy="-1.2" r="1.6" fill="#fef3c7" stroke="#1e293b" stroke-width="0.45" />
+              <circle cx="6.6" cy="-1.2" r="0.95" fill="#0f172a" />
+              <circle cx="6.9" cy="-1.5" r="0.35" fill="#ffffff" />
+            `
+          },
+          {
+            scale: 0.9,
+            speed: 28,
+            svg: `
+              <g class="fish-tail">
+                <path d="M-7.2 0 L-13.8 -4.8 C-14.6 -1.6 -14.6 1.6 -13.8 4.8 Z"
+                  fill="#f59e0b" fill-opacity="0.82" stroke="#1e293b" stroke-width="0.8" stroke-linejoin="round" />
+                <line x1="-8.8" y1="0" x2="-13.4" y2="-2.2" stroke="#fef08a" stroke-width="0.5" opacity="0.75" />
+                <line x1="-8.8" y1="0" x2="-13.4" y2="0" stroke="#fef08a" stroke-width="0.5" opacity="0.75" />
+                <line x1="-8.8" y1="0" x2="-13.4" y2="2.2" stroke="#fef08a" stroke-width="0.5" opacity="0.75" />
+              </g>
+              <path d="M-3.8 -4.5 C-1.5 -8.0 3.2 -7.4 4.2 -3.8 Z" fill="#f59e0b" fill-opacity="0.88" stroke="#1e293b" stroke-width="0.75" />
+              <path d="M-3.0 4.0 C-1.8 6.6 1.2 6.4 2.2 4.0 Z" fill="#f59e0b" fill-opacity="0.85" stroke="#1e293b" stroke-width="0.7" />
+              <path d="M-8.0 0 C-6.2 -5.2 2.2 -5.8 8.6 -0.4 C9.0 0 9.0 0.5 8.4 0.9 C2.6 5.8 -6.0 5.0 -8.0 0 Z"
+                fill="#facc15" stroke="#1e293b" stroke-width="0.9" />
+              <path d="M-6.4 1.6 C-1.8 4.4 3.6 4.0 7.6 0.8 C3.2 2.8 -2.2 2.8 -6.4 1.6 Z" fill="#fef9c3" opacity="0.7" />
+              <path d="M-2.2 -1.6 Q-1.2 -0.8 -2.2 0 M-0.2 -2.2 Q0.8 -1.4 -0.2 -0.6 M-0.4 0.4 Q0.6 1.2 -0.4 2.0"
+                fill="none" stroke="#d97706" stroke-width="0.55" opacity="0.55" />
+              <path d="M1.4 1.0 C-0.5 3.2 -2.6 2.8 -1.8 0.8 Z" fill="#fde047" fill-opacity="0.85" stroke="#1e293b" stroke-width="0.55" />
+              <path d="M3.6 -2.0 Q2.4 0 3.6 2.0" fill="none" stroke="#b45309" stroke-width="0.65" opacity="0.65" />
+              <circle cx="5.6" cy="-1.1" r="1.5" fill="#ffffff" stroke="#1e293b" stroke-width="0.45" />
+              <circle cx="6.0" cy="-1.1" r="0.85" fill="#0f172a" />
+              <circle cx="6.25" cy="-1.4" r="0.32" fill="#ffffff" />
+            `
+          },
+          {
+            scale: 0.92,
+            speed: 31,
+            svg: `
+              <g class="fish-tail">
+                <path d="M-7.8 0 L-13.6 -3.8 L-11.6 0 L-13.6 3.8 Z"
+                  fill="#e0f2fe" fill-opacity="0.72" stroke="#0f172a" stroke-width="0.7" stroke-linejoin="round" />
+              </g>
+              <path d="M-2.6 -3.4 C-0.8 -6.4 2.4 -6.0 3.2 -3.2 Z" fill="#bae6fd" fill-opacity="0.75" stroke="#0f172a" stroke-width="0.65" />
+              <path d="M-2.4 3.2 C-1.4 5.4 1.2 5.2 2.0 3.2 Z" fill="#fca5a5" fill-opacity="0.75" stroke="#0f172a" stroke-width="0.6" />
+              <path d="M-8.6 0 C-6.4 -4.0 2.6 -4.4 9.0 -0.3 C9.3 0 9.3 0.4 8.8 0.7 C2.8 4.4 -6.4 3.8 -8.6 0 Z"
+                fill="#cbd5e1" stroke="#1e293b" stroke-width="0.85" />
+              <path d="M-7.4 0.5 C-4.8 3.2 -0.2 3.5 2.0 2.6 L1.2 0.4 Z" fill="#ef4444" opacity="0.92" />
+              <path d="M-6.8 -0.6 C-2.2 -2.4 2.8 -2.4 7.0 -0.8 C2.8 -1.0 -2.2 -0.8 -6.8 -0.6 Z"
+                fill="#22d3ee" stroke="#06b6d4" stroke-width="0.8" stroke-linecap="round" />
+              <path d="M3.6 -1.5 Q2.6 0 3.6 1.5" fill="none" stroke="#475569" stroke-width="0.6" opacity="0.7" />
+              <circle cx="6.0" cy="-0.8" r="1.45" fill="#67e8f9" stroke="#1e293b" stroke-width="0.4" />
+              <circle cx="6.35" cy="-0.8" r="0.8" fill="#0f172a" />
+              <circle cx="6.6" cy="-1.1" r="0.3" fill="#ffffff" />
+            `
+          },
+          {
+            scale: 0.86,
+            speed: 33,
+            svg: `
+              <g class="fish-tail">
+                <path d="M-6.5 0 C-10.5 -5.6 -15.5 -6.8 -16.2 -5.0 C-15.2 -1.8 -15.2 1.8 -16.2 5.0 C-15.5 6.8 -10.5 5.6 -6.5 0 Z"
+                  fill="#f472b6" fill-opacity="0.78" stroke="#831843" stroke-width="0.75" stroke-linejoin="round" />
+                <path d="M-8.5 0 L-14.8 -3.2 M-8.5 0 L-15.2 0 M-8.5 0 L-14.8 3.2"
+                  stroke="#fbcfe8" stroke-width="0.55" opacity="0.8" />
+              </g>
+              <path d="M-3.5 -3.6 C-2.0 -7.6 2.8 -7.4 3.6 -3.4 Z" fill="#ec4899" fill-opacity="0.78" stroke="#831843" stroke-width="0.7" />
+              <path d="M-7.2 0 C-5.4 -4.4 2.0 -4.8 8.0 -0.3 C8.4 0 8.4 0.5 7.8 0.8 C2.2 4.8 -5.4 4.2 -7.2 0 Z"
+                fill="#f9a8d4" stroke="#1e293b" stroke-width="0.85" />
+              <path d="M-5.8 -1.4 C-1.5 -3.8 3.2 -3.6 6.8 -0.8 C2.8 -2.2 -1.8 -2.2 -5.8 -1.4 Z" fill="#db2777" opacity="0.35" />
+              <path d="M-5.5 1.2 C-1.5 3.6 3.0 3.2 6.8 0.8 C2.6 2.2 -1.8 2.2 -5.5 1.2 Z" fill="#fdf2f8" opacity="0.75" />
+              <path d="M1.2 0.8 C-0.6 2.8 -2.4 2.4 -1.6 0.6 Z" fill="#fbcfe8" fill-opacity="0.85" stroke="#831843" stroke-width="0.5" />
+              <path d="M3.2 -1.6 Q2.2 0 3.2 1.6" fill="none" stroke="#9d174d" stroke-width="0.6" opacity="0.6" />
+              <circle cx="5.2" cy="-0.9" r="1.4" fill="#ffffff" stroke="#1e293b" stroke-width="0.4" />
+              <circle cx="5.55" cy="-0.9" r="0.8" fill="#0f172a" />
+              <circle cx="5.8" cy="-1.2" r="0.3" fill="#ffffff" />
+            `
+          }
+        ];
+
+        aquariumFish = fishSpecs.map(function (spec, idx) {
+          const g = document.createElementNS(svgNS, 'g');
+          g.setAttribute('style', 'cursor: pointer;');
+          g.innerHTML = `<circle cx="0" cy="0" r="16" fill="transparent" /><g transform="scale(${spec.scale})">${spec.svg}</g>`;
+
+          fishLayer.appendChild(g);
+
+          const startX = minX + 18 + idx * 34;
+          const startY = topLimitY + Math.random() * Math.max(4, bottomLimitY - topLimitY);
+          const dir = idx % 2 === 0 ? 1 : -1;
+
+          const fishObj = {
+            el: g,
+            x: startX,
+            y: startY,
+            vx: dir * (spec.speed * (0.8 + Math.random() * 0.4)),
+            vy: (Math.random() - 0.5) * 10,
+            dir: dir,
+            baseSpeed: spec.speed,
+            turnTimer: 1.5 + Math.random() * 2.5,
+            dartTimer: 0
+          };
+
+          // Beim Antippen schwimmt der Fisch kurz schnell weg und beruhigt sich danach wieder
+          g.addEventListener('pointerdown', function (e) {
+            e.stopPropagation();
+            const escapeDir = fishObj.x < 120 ? 1 : -1;
+            fishObj.vx = escapeDir * fishObj.baseSpeed * 3.8;
+            fishObj.vy = (Math.random() - 0.5) * 58;
+            fishObj.dartTimer = 0.95;
+            fishObj.turnTimer = 1.6;
+            fishObj.el.classList.add('is-darting');
+            triggerHaptic(8);
+          });
+
+          return fishObj;
+        });
+
+        lastAquariumTimestamp = 0;
+        aquariumAnimFrameId = requestAnimationFrame(animateAquariumLoop);
+      }
+
+      function animateAquariumLoop(timestamp) {
+        if (currentRenderedVesselId !== 'aquarium' || aquariumFish.length === 0) {
+          aquariumAnimFrameId = null;
+          return;
+        }
+
+        if (!lastAquariumTimestamp) lastAquariumTimestamp = timestamp;
+        const dt = Math.min(0.05, (timestamp - lastAquariumTimestamp) / 1000);
+        lastAquariumTimestamp = timestamp;
+
+        const minX = 48;
+        const maxX = 192;
+        const bottomLimitY = 219;
+
+        for (let i = 0; i < aquariumFish.length; i++) {
+          const f = aquariumFish[i];
+          const topLimitY = currentAquariumSurfaceY + getTiltedSurfaceDeltaY(f.x) + 12;
+          const hasWaterSpace = topLimitY < bottomLimitY - 4;
+
+          if (!hasWaterSpace) {
+            f.el.setAttribute('opacity', '0');
+            continue;
+          }
+          f.el.setAttribute('opacity', '0.96');
+
+          if (f.dartTimer > 0) {
+            f.dartTimer -= dt;
+            // Geschwindigkeit sanft wieder auf Normaltempo abbauen
+            const targetVx = (f.vx >= 0 ? 1 : -1) * f.baseSpeed;
+            f.vx += (targetVx - f.vx) * Math.min(1, dt * 2.6);
+            f.vy *= Math.pow(0.92, dt * 60);
+            if (f.dartTimer <= 0) {
+              f.dartTimer = 0;
+              f.el.classList.remove('is-darting');
+            }
+          } else {
+            f.turnTimer -= dt;
+            if (f.turnTimer <= 0) {
+              f.turnTimer = 1.6 + Math.random() * 2.8;
+              if (Math.random() < 0.35) {
+                f.vx = -f.vx;
+              }
+              const sign = f.vx >= 0 ? 1 : -1;
+              f.vx = sign * f.baseSpeed * (0.65 + Math.random() * 0.65);
+              f.vy = (Math.random() - 0.5) * 18;
+            }
+          }
+
+          f.x += f.vx * dt;
+          f.y += f.vy * dt;
+
+          if (f.x < minX) {
+            f.x = minX;
+            f.vx = Math.abs(f.vx);
+          } else if (f.x > maxX) {
+            f.x = maxX;
+            f.vx = -Math.abs(f.vx);
+          }
+
+          // STRIKTE WASSERGRENZE (berücksichtigt auch die Kipp-Neigung): Niemals in der Luft schwimmen
+          const dynamicTopY = currentAquariumSurfaceY + getTiltedSurfaceDeltaY(f.x) + 12;
+          if (f.y < dynamicTopY) {
+            f.y = dynamicTopY;
+            f.vy = Math.abs(f.vy) * 0.6 + 4;
+          } else if (f.y > bottomLimitY) {
+            f.y = bottomLimitY;
+            f.vy = -Math.abs(f.vy) * 0.6 - 4;
+          }
+
+          f.dir = f.vx >= 0 ? 1 : -1;
+          f.el.setAttribute(
+            'transform',
+            `translate(${f.x.toFixed(1)}, ${f.y.toFixed(1)}) scale(${f.dir}, 1)`
+          );
+        }
+
+        aquariumAnimFrameId = requestAnimationFrame(animateAquariumLoop);
+      }
+
+      /**
+       * 4 SEQUENZIELLE, PHYSIKALISCHE SPRITZER-VARIANTEN (STRIKT IM GEFÄSS GECLIPPT)
+       */
+      function triggerSloshAndSplash(vessel, surfaceY) {
+        // 1. Kurzes Schwappen der Wasseroberfläche
+        const sloshEl = document.getElementById('water-slosh');
+        if (sloshEl) {
+          sloshEl.classList.remove('slosh-active');
+          void sloshEl.offsetWidth;
+          sloshEl.classList.add('slosh-active');
+        }
+
+        // Eiswürfel im Glas beim Einschenken kurz untertauchen lassen
+        if (vessel.id === 'glas') {
+          plungeGlassIceCubes();
+        }
+
+        // 2. Nächste der 4 Spritz-Varianten erzeugen
+        const splashLayer = document.getElementById('splash-layer');
+        if (!splashLayer) return;
+
+        const svgNS = 'http://www.w3.org/2000/svg';
+        const variant = splashVariantIndex;
+        splashVariantIndex = (splashVariantIndex + 1) % 4;
+
+        const spreadFactor = Math.min(1.6, Math.max(0.7, vessel.innerHalfWidth / 44));
+        const originY = Math.min(vessel.maxY - 2, Math.max(vessel.minY + 4, surfaceY + 4));
+
+        const specs = [];
+        if (variant === 0) {
+          const count = 11;
+          for (let i = 0; i < count; i++) {
+            const norm = (i / (count - 1)) * 2 - 1;
+            specs.push({
+              x: 120 + norm * 16 * spreadFactor,
+              vx: norm * (78 + Math.random() * 24) * spreadFactor,
+              vy: -(115 + (1 - Math.abs(norm)) * 45 + Math.random() * 22),
+              r: 2.2 + (1 - Math.abs(norm)) * 1.8,
+              color: i % 2 === 0 ? '#7dd3fc' : '#e0f2fe'
+            });
+          }
+        } else if (variant === 1) {
+          const dir = Math.random() < 0.5 ? 1 : -1;
+          for (let i = 0; i < 10; i++) {
+            const t = i / 9;
+            specs.push({
+              x: 120 - dir * 8 * spreadFactor + t * dir * 18 * spreadFactor,
+              vx: dir * (40 + t * 85 + Math.random() * 18) * spreadFactor,
+              vy: -(125 + Math.sin(t * Math.PI) * 55 + Math.random() * 20),
+              r: 2.0 + (1 - t * 0.4) * 2.1,
+              color: i % 3 === 0 ? '#ffffff' : '#38bdf8'
+            });
+          }
+        } else if (variant === 2) {
+          for (let i = 0; i < 12; i++) {
+            const isCenter = i < 6;
+            const norm = (Math.random() * 2 - 1);
+            specs.push({
+              x: 120 + norm * (isCenter ? 7 : 18) * spreadFactor,
+              vx: norm * (isCenter ? 28 : 74) * spreadFactor,
+              vy: isCenter ? -(165 + Math.random() * 48) : -(95 + Math.random() * 32),
+              r: isCenter ? 2.8 + Math.random() * 1.4 : 1.7 + Math.random() * 1.1,
+              color: isCenter ? '#38bdf8' : '#e0f2fe'
+            });
+          }
+        } else {
+          for (let i = 0; i < 15; i++) {
+            const norm = (Math.random() * 2 - 1);
+            specs.push({
+              x: 120 + norm * 24 * spreadFactor,
+              vx: norm * (95 + Math.random() * 35) * spreadFactor,
+              vy: -(95 + Math.random() * 68),
+              r: 1.4 + Math.random() * 1.6,
+              color: i % 2 === 0 ? '#bae6fd' : '#ffffff'
+            });
+          }
+        }
+
+        specs.forEach(function (s) {
+          const el = document.createElementNS(svgNS, 'ellipse');
+          el.setAttribute('rx', s.r.toFixed(1));
+          el.setAttribute('ry', s.r.toFixed(1));
+          el.setAttribute('fill', s.color);
+          el.setAttribute('opacity', '0.92');
+          splashLayer.appendChild(el);
+
+          splashParticles.push({
+            el: el,
+            x: s.x,
+            y: originY,
+            vx: s.vx,
+            vy: s.vy,
+            r: s.r,
+            life: 0,
+            maxLife: 0.48 + Math.random() * 0.24,
+            floorY: originY + 12
+          });
+        });
+
+        if (!splashAnimFrameId) {
+          lastSplashTimestamp = 0;
+          splashAnimFrameId = requestAnimationFrame(animateSplashLoop);
+        }
+      }
+
+      function animateSplashLoop(timestamp) {
+        if (!lastSplashTimestamp) lastSplashTimestamp = timestamp;
+        const dt = Math.min(0.05, (timestamp - lastSplashTimestamp) / 1000);
+        lastSplashTimestamp = timestamp;
+
+        const gravity = 460;
+        const remaining = [];
+
+        for (let i = 0; i < splashParticles.length; i++) {
+          const p = splashParticles[i];
+          p.life += dt;
+          p.vy += gravity * dt;
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+
+          const progress = p.life / p.maxLife;
+          if (progress >= 1 || p.y > p.floorY) {
+            if (p.el.parentNode) p.el.parentNode.removeChild(p.el);
+            continue;
+          }
+
+          const speed = Math.hypot(p.vx, p.vy);
+          const stretch = 1 + Math.min(0.65, speed / 260);
+          const angle = Math.atan2(p.vy, p.vx) * (180 / Math.PI);
+          const opacity = Math.max(0, 0.92 * (1 - progress * progress));
+
+          p.el.setAttribute('rx', (p.r * stretch).toFixed(1));
+          p.el.setAttribute('ry', (p.r / Math.sqrt(stretch)).toFixed(1));
+          p.el.setAttribute('opacity', opacity.toFixed(2));
+          p.el.setAttribute(
+            'transform',
+            `translate(${p.x.toFixed(1)}, ${p.y.toFixed(1)}) rotate(${angle.toFixed(1)})`
+          );
+
+          remaining.push(p);
+        }
+
+        splashParticles = remaining;
+        if (splashParticles.length > 0) {
+          splashAnimFrameId = requestAnimationFrame(animateSplashLoop);
+        } else {
+          splashAnimFrameId = null;
+        }
+      }
+
+      /**
+       * UI-AKTUALISIERUNG
+       */
+      function updateUI(options) {
+        const opts = options || {};
+        const info = getVesselForTotal(state.lifetimeTotal);
+        const vessel = info.vessel;
+        const fillRatio = getFillRatio(state.lifetimeTotal, vessel);
+        const surfaceY = getSurfaceY(vessel, fillRatio);
+
+        currentSurfaceY = surfaceY;
+        currentFillRatio = fillRatio;
+
+        // Kopfzeile aktualisieren
+        elVesselName.textContent = vessel.name;
+        const displayProgressMl = Math.min(state.lifetimeTotal, vessel.maxMl);
+        elVesselProgress.textContent = `${formatMl(displayProgressMl)} / ${formatMl(vessel.maxMl)} ml`;
+        elTotalDisplay.textContent = `${formatMl(state.lifetimeTotal)} ml`;
+        elTodayDisplay.textContent = limitBypassed
+          ? `Heute: ${formatMl(state.todayTotal)} ml (Limit AUS)`
+          : `Heute: ${formatMl(state.todayTotal)} / ${formatMl(DAILY_LIMIT_ML)} ml`;
+
+        // Gefäß neu rendern oder nur Wasserstand sanft anpassen
+        if (currentRenderedVesselId !== vessel.id) {
+          renderVesselSvg(vessel, fillRatio, Boolean(opts.vesselChanged));
+        } else {
+          const waterGroup = document.getElementById('water-group');
+          if (waterGroup) {
+            waterGroup.style.transform = `translateY(${surfaceY.toFixed(1)}px)`;
+            waterGroup.style.opacity = fillRatio <= 0 ? '0' : '1';
+          }
+          if (vessel.id === 'aquarium') {
+            updateAquariumPlants(surfaceY);
+          }
+        }
+
+        // Tageslimit & Buttons prüfen
+        const isLimitReached = !limitBypassed && state.todayTotal >= DAILY_LIMIT_ML;
+        elAddBtn.disabled = isLimitReached;
+        elLimitBanner.classList.toggle('hidden', !isLimitReached);
+
+        // Rückgängig nur erlaubt, wenn heute mindestens 50 ml eingetragen wurden
+        elUndoBtn.disabled = state.todayTotal < STEP_ML || state.lifetimeTotal < STEP_ML;
+
+        // Debug-Limit-Button aktualisieren
+        elDebugToggleLimit.textContent = limitBypassed ? 'Limit: AUS' : 'Limit: AN';
+        elDebugToggleLimit.classList.toggle('bg-emerald-600/85', !limitBypassed);
+        elDebugToggleLimit.classList.toggle('hover:bg-emerald-500', !limitBypassed);
+        elDebugToggleLimit.classList.toggle('bg-rose-600/90', limitBypassed);
+        elDebugToggleLimit.classList.toggle('hover:bg-rose-500', limitBypassed);
+      }
+
+      /**
+       * 10.000-ML-MEILENSTEIN: KONFETTI & POP-UP
+       */
+      function launchConfetti() {
+        if (!elConfettiCanvas) return;
+        const ctx = elConfettiCanvas.getContext('2d');
+        if (!ctx) return;
+
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+        elConfettiCanvas.width = Math.floor(w * dpr);
+        elConfettiCanvas.height = Math.floor(h * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        elConfettiCanvas.classList.remove('hidden');
+
+        const colors = ['#38bdf8', '#facc15', '#fb7185', '#4ade80', '#a78bfa', '#fb923c', '#2dd4bf'];
+        const count = 130;
+
+        for (let i = 0; i < count; i++) {
+          const originRoll = i % 3;
+          let startX, startY, vx, vy;
+          if (originRoll === 0) {
+            startX = w * 0.12;
+            startY = h * 0.65;
+            vx = 110 + Math.random() * 260;
+            vy = -(380 + Math.random() * 320);
+          } else if (originRoll === 1) {
+            startX = w * 0.88;
+            startY = h * 0.65;
+            vx = -(110 + Math.random() * 260);
+            vy = -(380 + Math.random() * 320);
+          } else {
+            startX = w * (0.2 + Math.random() * 0.6);
+            startY = -12 - Math.random() * 60;
+            vx = (Math.random() - 0.5) * 180;
+            vy = 60 + Math.random() * 140;
+          }
+
+          confettiParticles.push({
+            x: startX,
+            y: startY,
+            vx: vx,
+            vy: vy,
+            w: 6 + Math.random() * 6,
+            h: 4 + Math.random() * 5,
+            color: colors[Math.floor(Math.random() * colors.length)],
+            rot: Math.random() * Math.PI * 2,
+            vRot: (Math.random() - 0.5) * 10,
+            tiltPhase: Math.random() * Math.PI * 2,
+            tiltSpeed: 5 + Math.random() * 6,
+            life: 0,
+            maxLife: 2.8 + Math.random() * 1.4
+          });
+        }
+
+        if (!confettiAnimFrameId) {
+          lastConfettiTimestamp = 0;
+          confettiAnimFrameId = requestAnimationFrame(animateConfettiLoop);
+        }
+      }
+
+      function animateConfettiLoop(timestamp) {
+        if (!elConfettiCanvas) return;
+        const ctx = elConfettiCanvas.getContext('2d');
+        if (!ctx) return;
+
+        if (!lastConfettiTimestamp) lastConfettiTimestamp = timestamp;
+        const dt = Math.min(0.05, (timestamp - lastConfettiTimestamp) / 1000);
+        lastConfettiTimestamp = timestamp;
+
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+        ctx.clearRect(0, 0, w, h);
+
+        const gravity = 540;
+        const remaining = [];
+
+        for (let i = 0; i < confettiParticles.length; i++) {
+          const p = confettiParticles[i];
+          p.life += dt;
+          p.vy += gravity * dt;
+          p.vx *= Math.pow(0.985, dt * 60);
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          p.rot += p.vRot * dt;
+          p.tiltPhase += p.tiltSpeed * dt;
+
+          if (p.life >= p.maxLife || p.y > h + 30) {
+            continue;
+          }
+
+          const fadeStart = p.maxLife * 0.72;
+          const alpha = p.life > fadeStart
+            ? Math.max(0, 1 - (p.life - fadeStart) / (p.maxLife - fadeStart))
+            : 1;
+
+          ctx.save();
+          ctx.globalAlpha = alpha;
+          ctx.translate(p.x, p.y);
+          ctx.rotate(p.rot);
+          ctx.scale(1, Math.cos(p.tiltPhase));
+          ctx.fillStyle = p.color;
+          ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+          ctx.restore();
+
+          remaining.push(p);
+        }
+
+        confettiParticles = remaining;
+        if (confettiParticles.length > 0) {
+          confettiAnimFrameId = requestAnimationFrame(animateConfettiLoop);
+        } else {
+          confettiAnimFrameId = null;
+          elConfettiCanvas.classList.add('hidden');
+        }
+      }
+
+      function openBucketMilestoneModal() {
+        isMilestoneOpen = true;
+        if (elMilestoneModal) {
+          elMilestoneModal.classList.remove('hidden');
+          elMilestoneModal.classList.add('flex');
+        }
+        playFanfareSound();
+        launchConfetti();
+      }
+
+      function closeBucketMilestoneModal() {
+        if (!isMilestoneOpen) return;
+        isMilestoneOpen = false;
+        state.bucketMilestoneDone = true;
+        saveState();
+
+        if (elMilestoneModal) {
+          elMilestoneModal.classList.add('hidden');
+          elMilestoneModal.classList.remove('flex');
+        }
+
+        triggerHaptic(18);
+        playSwooshSound(true);
+        updateUI({ vesselChanged: true });
+      }
+
+      /**
+       * AKTIONEN: +50 ML, RÜCKGÄNGIG & DEBUG
+       */
+      function addWater(amountMl, playEffects) {
+        if (isMilestoneOpen) return;
+        if (!limitBypassed && state.todayTotal >= DAILY_LIMIT_ML) return;
+
+        const prevTotal = state.lifetimeTotal;
+        const prevInfo = getVesselForTotal(prevTotal);
+        const allowedAdd = limitBypassed
+          ? amountMl
+          : Math.min(amountMl, DAILY_LIMIT_ML - state.todayTotal);
+
+        if (allowedAdd <= 0) return;
+
+        state.lifetimeTotal += allowedAdd;
+        state.todayTotal += allowedAdd;
+        saveState();
+
+        const crossedBucketMilestone =
+          prevTotal < 10000 && state.lifetimeTotal >= 10000 && !state.bucketMilestoneDone;
+
+        if (crossedBucketMilestone) {
+          isMilestoneOpen = true;
+          const bucketInfo = getVesselForTotal(state.lifetimeTotal);
+          updateUI({ vesselChanged: bucketInfo.index !== prevInfo.index });
+
+          if (playEffects) {
+            triggerHaptic(22);
+            playWaterGlugSound(1);
+            const surfaceY = getSurfaceY(bucketInfo.vessel, 1);
+            triggerSloshAndSplash(bucketInfo.vessel, surfaceY);
+          }
+
+          openBucketMilestoneModal();
+          return;
+        }
+
+        const nextInfo = getVesselForTotal(state.lifetimeTotal);
+        const vesselChanged = nextInfo.index !== prevInfo.index;
+
+        updateUI({ vesselChanged: vesselChanged });
+
+        if (playEffects) {
+          triggerHaptic(16);
+          const fillRatio = getFillRatio(state.lifetimeTotal, nextInfo.vessel);
+          const surfaceY = getSurfaceY(nextInfo.vessel, fillRatio);
+          playWaterGlugSound(fillRatio);
+          if (vesselChanged) {
+            playSwooshSound(nextInfo.index > prevInfo.index);
+          }
+          if (vesselChanged) {
+            setTimeout(function () {
+              triggerSloshAndSplash(nextInfo.vessel, surfaceY);
+            }, 60);
+          } else {
+            triggerSloshAndSplash(nextInfo.vessel, surfaceY);
+          }
+        }
+      }
+
+      function undoWater() {
+        if (isMilestoneOpen) return;
+        if (state.todayTotal < STEP_ML || state.lifetimeTotal < STEP_ML) return;
+
+        const prevInfo = getVesselForTotal(state.lifetimeTotal);
+
+        state.lifetimeTotal = Math.max(0, state.lifetimeTotal - STEP_ML);
+        state.todayTotal = Math.max(0, state.todayTotal - STEP_ML);
+
+        if (state.lifetimeTotal < 10000) {
+          state.bucketMilestoneDone = false;
+        }
+        saveState();
+
+        const nextInfo = getVesselForTotal(state.lifetimeTotal);
+        const vesselChanged = nextInfo.index !== prevInfo.index;
+
+        triggerHaptic(10);
+        if (vesselChanged) {
+          playSwooshSound(false);
+        }
+
+        updateUI({ vesselChanged: vesselChanged });
+      }
+
+      /**
+       * EVENT-LISTENER
+       */
+      elMilestoneCoolBtn.addEventListener('click', function () {
+        closeBucketMilestoneModal();
+      });
+
+      elAddBtn.addEventListener('click', function () {
+        elAddBtn.classList.add('is-pressed');
+        setTimeout(function () {
+          elAddBtn.classList.remove('is-pressed');
+        }, 110);
+        addWater(STEP_ML, true);
+      });
+
+      elUndoBtn.addEventListener('click', function () {
+        undoWater();
+      });
+
+      // Debug-Leiste
+      elDebugAdd6000.addEventListener('click', function () {
+        addWater(6000, true);
+      });
+
+      elDebugNextDay.addEventListener('click', function () {
+        state.todayTotal = 0;
+        state.currentDateKey = 'sim-' + Date.now();
+        saveState();
+        triggerHaptic(12);
+        updateUI();
+      });
+
+      elDebugToggleLimit.addEventListener('click', function () {
+        limitBypassed = !limitBypassed;
+        triggerHaptic(10);
+        updateUI();
+      });
+
+      elDebugTestSound.addEventListener('click', function () {
+        const info = getVesselForTotal(state.lifetimeTotal);
+        const ratio = getFillRatio(state.lifetimeTotal, info.vessel);
+        playWaterGlugSound(ratio);
+        elDebugTestSound.classList.add('ring-2', 'ring-amber-300');
+        setTimeout(function () {
+          elDebugTestSound.classList.remove('ring-2', 'ring-amber-300');
+        }, 220);
+      });
+
+      elDebugReset.addEventListener('click', function () {
+        const prevInfo = getVesselForTotal(state.lifetimeTotal);
+        isMilestoneOpen = false;
+        if (elMilestoneModal) {
+          elMilestoneModal.classList.add('hidden');
+          elMilestoneModal.classList.remove('flex');
+        }
+        state.lifetimeTotal = 0;
+        state.todayTotal = 0;
+        state.bucketMilestoneDone = false;
+        state.currentDateKey = getTodayDateKey();
+        saveState();
+        const nextInfo = getVesselForTotal(0);
+        updateUI({ vesselChanged: nextInfo.index !== prevInfo.index });
+      });
+
+      // App sofort starten & Kipp-Physik aktivieren
+      loadState();
+      updateUI();
+      initTiltPhysics();
+    })();
+  </script>
+</body>
+</html>
