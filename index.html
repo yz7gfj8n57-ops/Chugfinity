@@ -387,7 +387,8 @@
       let tiltVelocity = 0;
       let lastTiltTimestamp = 0;
       let tiltListenerAttached = false;
-      let iosTiltPermissionRequested = false;
+      let tiltPermissionPending = false;
+      let tiltPermissionDenied = false;
 
       /**
        * SMARTPHONE-NEIGUNGSSENSOR & FEDER-DÄMPFER-KIPP-PHYSIK
@@ -426,27 +427,41 @@
         }
       }
 
+      function requestIosTiltPermission() {
+        if (tiltListenerAttached || tiltPermissionPending || tiltPermissionDenied) return;
+        try {
+          if (
+            typeof window.DeviceOrientationEvent !== 'undefined' &&
+            typeof window.DeviceOrientationEvent.requestPermission === 'function'
+          ) {
+            tiltPermissionPending = true;
+            window.DeviceOrientationEvent.requestPermission()
+              .then(function (permissionState) {
+                tiltPermissionPending = false;
+                if (permissionState === 'granted') {
+                  attachTiltListener();
+                } else {
+                  tiltPermissionDenied = true;
+                }
+              })
+              .catch(function () {
+                // Falls iOS die Geste nicht als Klick gewertet hat, beim nächsten echten Klick erneut versuchen
+                tiltPermissionPending = false;
+              });
+          } else {
+            attachTiltListener();
+          }
+        } catch (err) {
+          tiltPermissionPending = false;
+        }
+      }
+
       function initTiltPhysics() {
         try {
           if (typeof window.DeviceOrientationEvent !== 'undefined') {
             if (typeof window.DeviceOrientationEvent.requestPermission === 'function') {
-              // iOS Safari: Sensor-Berechtigung nahtlos beim ersten Tippen anfragen
-              const requestOnFirstGesture = function () {
-                if (iosTiltPermissionRequested) return;
-                iosTiltPermissionRequested = true;
-                try {
-                  window.DeviceOrientationEvent.requestPermission()
-                    .then(function (permissionState) {
-                      if (permissionState === 'granted') {
-                        attachTiltListener();
-                      }
-                    })
-                    .catch(function () {});
-                } catch (err) {
-                  // Ignorieren
-                }
-              };
-              window.addEventListener('pointerdown', requestOnFirstGesture, { once: true, passive: true });
+              // iOS (Safari & Chrome): Benötigt zwingend ein echtes 'click'-Event (kein 'pointerdown')
+              window.addEventListener('click', requestIosTiltPermission, { passive: true });
             } else {
               // Android & Standard-Browser: Sensor sofort aktivieren
               attachTiltListener();
@@ -2926,6 +2941,7 @@
       });
 
       elAddBtn.addEventListener('click', function () {
+        requestIosTiltPermission();
         elAddBtn.classList.add('is-pressed');
         setTimeout(function () {
           elAddBtn.classList.remove('is-pressed');
@@ -2939,6 +2955,7 @@
 
       // Debug-Leiste
       elDebugAdd6000.addEventListener('click', function () {
+        requestIosTiltPermission();
         addWater(6000, true);
       });
 
