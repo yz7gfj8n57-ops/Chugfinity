@@ -424,10 +424,10 @@
 
     #menu-water-tilt {
       position: absolute;
-      left: -40%;
+      left: -100%;
       top: 15%;
-      width: 180%;
-      height: 135%;
+      width: 300%;
+      height: 185%;
       transform-origin: 50% 16px;
       will-change: transform;
       pointer-events: none;
@@ -516,6 +516,109 @@
       transform: translateY(7px);
       box-shadow: 0 3px 0 #075985, 0 6px 12px rgba(2, 132, 199, 0.32);
     }
+
+    /* Geschmack-Auswahl-Fenster (gleicher Hintergrund wie Menüseite) */
+    #flavor-screen {
+      background-color: transparent;
+      transition: opacity 0.32s ease, visibility 0.32s ease;
+    }
+
+    #flavor-screen.is-hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    #menu-screen.is-flavor-open #menu-buttons,
+    #menu-screen.is-flavor-open #menu-title-wrap {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .flavor-card {
+      transition: transform 0.14s cubic-bezier(0.34, 1.56, 0.64, 1),
+                  opacity 0.25s ease,
+                  filter 0.25s ease;
+    }
+
+    .flavor-card:active:not(:disabled) {
+      transform: scale(0.94);
+    }
+
+    .flavor-card.is-selected {
+      opacity: 0.45;
+      filter: grayscale(0.8);
+      cursor: default;
+    }
+
+    /* ============================================================
+       GESCHMACKS-SPEZIFISCHE EFFEKTE (STRIKT NACH data-flavor)
+       ============================================================ */
+    .flavor-only-beer,
+    .flavor-only-cola,
+    .flavor-only-orange {
+      display: none;
+    }
+
+    body[data-flavor="beer"] .flavor-only-beer {
+      display: block;
+    }
+
+    body[data-flavor="cola"] .flavor-only-cola {
+      display: block;
+    }
+
+    body[data-flavor="orange"] .flavor-only-orange {
+      display: block;
+    }
+
+    /* Bei Orangensaft keine normalen Wasser-Bläschen anzeigen */
+    body[data-flavor="orange"] .water-default-bubbles {
+      display: none;
+    }
+
+    /* Sanft schwebendes/bewegendes Fruchtfleisch im Orangensaft */
+    @keyframes pulpDriftA {
+      0%, 100% { transform: translate(0, 0) rotate(0deg); }
+      33% { transform: translate(6px, -7px) rotate(14deg); }
+      66% { transform: translate(-4px, -3px) rotate(-10deg); }
+    }
+
+    @keyframes pulpDriftB {
+      0%, 100% { transform: translate(0, 0) rotate(0deg); }
+      50% { transform: translate(-6px, -8px) rotate(-16deg); }
+    }
+
+    .pulp-a {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: pulpDriftA 5.6s ease-in-out infinite;
+    }
+
+    .pulp-b {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: pulpDriftB 6.8s ease-in-out 0.8s infinite;
+    }
+
+    .pulp-c {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: pulpDriftA 5.0s ease-in-out 1.6s infinite;
+    }
+
+    /* Gerade und weiter senkrecht nach oben blubbernde Cola-Sprudelbläschen */
+    @keyframes colaFizzRise {
+      0% { transform: translateY(30px) scale(0.65); opacity: 0; }
+      12% { opacity: 0.85; }
+      88% { opacity: 0.62; }
+      100% { transform: translateY(-280px) scale(1.05); opacity: 0; }
+    }
+
+    .cola-fizz-1 { animation: colaFizzRise 2.1s linear infinite; }
+    .cola-fizz-2 { animation: colaFizzRise 2.7s linear 0.35s infinite; }
+    .cola-fizz-3 { animation: colaFizzRise 1.8s linear 0.8s infinite; }
+    .cola-fizz-4 { animation: colaFizzRise 2.4s linear 1.25s infinite; }
   </style>
 </head>
 <body class="theme-day text-slate-800 h-[100dvh] w-full overflow-hidden flex flex-col items-center relative">
@@ -618,6 +721,21 @@
   <!-- HAUPT-CONTAINER (Mobile-first, 1-Screen ohne Scrollen, über der Himmelskulisse) -->
   <main class="relative z-10 w-full max-w-md flex-1 min-h-0 flex flex-col justify-between px-5 pt-4 pb-7">
 
+    <!-- Leicht transparentes Haus-Symbol oben rechts (zurück zum Menü) -->
+    <button
+      id="home-btn"
+      type="button"
+      aria-label="Zurück zum Menü"
+      title="Zurück zum Menü"
+      class="absolute top-3 right-4 z-30 w-10 h-10 rounded-full bg-white/45 hover:bg-white/75 active:scale-90 border-2 border-slate-800/35 text-slate-800/75 flex items-center justify-center backdrop-blur-[2px] shadow-sm transition-all cursor-pointer focus:outline-none"
+    >
+      <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M3 10.5L12 3l9 7.5" />
+        <path d="M5.5 9.5V20a1 1 0 0 0 1 1H17.5a1 1 0 0 0 1-1V9.5" />
+        <path d="M9.5 21v-6h5v6" />
+      </svg>
+    </button>
+
     <!-- 1. KOPFBEREICH: Gefäß-Badge, Gesamtzähler & Tagesstand -->
     <header class="text-center flex flex-col items-center gap-1 shrink-0">
       <div class="vessel-badge inline-flex items-center gap-2 bg-white border-2 border-slate-800 rounded-full px-4 py-1 shadow-sm transition-colors duration-300">
@@ -704,15 +822,48 @@
           </linearGradient>
         </defs>
         <path class="menu-wave-back" fill="url(#menuWaterBackGrad)"
-          d="M-360 14 Q-270 -6 -180 14 T0 14 T180 14 T360 14 T540 14 T720 14 T900 14 T1080 14 L1080 1200 L-360 1200 Z" />
-        <path class="menu-wave-front" fill="url(#menuWaterFrontGrad)"
-          d="M-360 18 Q-270 38 -180 18 T0 18 T180 18 T360 18 T540 18 T720 18 T900 18 T1080 18 L1080 1200 L-360 1200 Z" />
-        <circle class="bubble-1" cx="210" cy="240" r="4.2" fill="#e0f2fe" />
-        <circle class="bubble-2" cx="320" cy="310" r="3.4" fill="#ffffff" />
-        <circle class="bubble-3" cx="425" cy="220" r="3.8" fill="#e0f2fe" />
-        <circle class="bubble-4" cx="275" cy="390" r="2.8" fill="#ffffff" />
-        <circle class="bubble-2" cx="385" cy="430" r="3.2" fill="#e0f2fe" />
-        <circle class="bubble-1" cx="455" cy="360" r="2.6" fill="#ffffff" />
+          d="M-720 14 Q-630 -6 -540 14 T-360 14 T-180 14 T0 14 T180 14 T360 14 T540 14 T720 14 T900 14 T1080 14 T1260 14 T1440 14 L1440 1600 L-720 1600 Z" />
+        <g class="menu-wave-front">
+          <path fill="url(#menuWaterFrontGrad)"
+            d="M-720 18 Q-630 38 -540 18 T-360 18 T-180 18 T0 18 T180 18 T360 18 T540 18 T720 18 T900 18 T1080 18 T1260 18 T1440 18 L1440 1600 L-720 1600 Z" />
+          <!-- Bier-Schaumkrone (bewegt sich in derselben Gruppe 100 % synchron mit der vorderen Welle) -->
+          <path class="flavor-only-beer" fill="none" stroke="#fefce8" stroke-width="20" stroke-linecap="round" opacity="0.98"
+            d="M-720 18 Q-630 38 -540 18 T-360 18 T-180 18 T0 18 T180 18 T360 18 T540 18 T720 18 T900 18 T1080 18 T1260 18 T1440 18" />
+        </g>
+
+        <!-- Standard-Bläschen (Wasser, Bier, Cola – bei Orangensaft ausgeblendet) -->
+        <g class="water-default-bubbles">
+          <circle class="bubble-1" cx="210" cy="240" r="4.2" fill="#e0f2fe" />
+          <circle class="bubble-2" cx="320" cy="310" r="3.4" fill="#ffffff" />
+          <circle class="bubble-3" cx="425" cy="220" r="3.8" fill="#e0f2fe" />
+          <circle class="bubble-4" cx="275" cy="390" r="2.8" fill="#ffffff" />
+          <circle class="bubble-2" cx="385" cy="430" r="3.2" fill="#e0f2fe" />
+          <circle class="bubble-1" cx="455" cy="360" r="2.6" fill="#ffffff" />
+        </g>
+
+        <!-- Viele strikt senkrecht nach oben blubbernde Sprudel-Bläschen (nur bei Cola, weißlich-klar) -->
+        <g class="flavor-only-cola" fill="#f8fafc" fill-opacity="0.78">
+          <circle class="cola-fizz-1" cx="140" cy="390" r="2.0" />
+          <circle class="cola-fizz-2" cx="165" cy="460" r="1.6" />
+          <circle class="cola-fizz-3" cx="190" cy="340" r="2.2" />
+          <circle class="cola-fizz-4" cx="215" cy="420" r="1.8" />
+          <circle class="cola-fizz-1" cx="240" cy="490" r="2.1" />
+          <circle class="cola-fizz-3" cx="265" cy="360" r="2.3" />
+          <circle class="cola-fizz-2" cx="290" cy="440" r="1.6" />
+          <circle class="cola-fizz-4" cx="315" cy="380" r="2.0" />
+          <circle class="cola-fizz-1" cx="340" cy="470" r="1.9" />
+          <circle class="cola-fizz-3" cx="365" cy="350" r="2.2" />
+          <circle class="cola-fizz-2" cx="390" cy="430" r="1.7" />
+          <circle class="cola-fizz-4" cx="415" cy="390" r="2.1" />
+          <circle class="cola-fizz-1" cx="440" cy="480" r="1.8" />
+          <circle class="cola-fizz-3" cx="465" cy="360" r="2.2" />
+          <circle class="cola-fizz-2" cx="490" cy="440" r="1.6" />
+          <circle class="cola-fizz-4" cx="515" cy="380" r="2.0" />
+          <circle class="cola-fizz-1" cx="205" cy="310" r="1.7" />
+          <circle class="cola-fizz-2" cx="280" cy="300" r="1.9" />
+          <circle class="cola-fizz-3" cx="355" cy="315" r="1.6" />
+          <circle class="cola-fizz-4" cx="430" cy="305" r="1.8" />
+        </g>
       </svg>
     </div>
 
@@ -727,10 +878,20 @@
       >
         <span class="text-xl font-black tracking-wider leading-none">START</span>
       </button>
+
+      <!-- Haptischer 3D-GESCHMACK-Knopf -->
+      <button
+        id="menu-flavor-btn"
+        type="button"
+        aria-label="Geschmack auswählen"
+        class="menu-start-btn w-48 h-14 rounded-2xl bg-gradient-to-b from-white to-sky-50 hover:from-white hover:to-sky-100 text-slate-900 border-4 border-slate-800 flex items-center justify-center cursor-pointer focus:outline-none"
+      >
+        <span class="text-xl font-black tracking-wider leading-none">GESCHMACK</span>
+      </button>
     </div>
 
     <!-- Chugfinity-Überschrift oberhalb des Wassers (nur auf der Start-/Menüseite) -->
-    <div class="absolute inset-x-0 top-0 h-[15%] z-20 flex items-center justify-center px-4 pointer-events-none">
+    <div id="menu-title-wrap" class="absolute inset-x-0 top-0 h-[15%] z-20 flex items-center justify-center px-4 pointer-events-none transition-opacity duration-200">
       <div class="w-full max-w-[300px] sm:max-w-[332px] -rotate-2">
         <svg viewBox="0 0 320 82" class="w-full h-auto overflow-visible splash-title-shadow" role="img" aria-label="Chugfinity">
           <defs>
@@ -806,6 +967,109 @@
     </div>
   </div>
 
+  <!-- GESCHMACK-AUSWAHLFENSTER (2x2-Raster, absolut mittig über dem bestehenden Menü-Wasser) -->
+  <div
+    id="flavor-screen"
+    role="dialog"
+    aria-modal="true"
+    aria-label="Geschmack auswählen"
+    class="fixed inset-0 z-50 hidden is-hidden flex-col items-center justify-center px-6"
+  >
+    <div class="grid grid-cols-2 gap-x-8 gap-y-6 w-full max-w-[260px] justify-items-center">
+      <!-- 1. Wasser -->
+      <button
+        type="button"
+        data-flavor="water"
+        aria-label="Wasser auswählen"
+        class="flavor-card flex flex-col items-center justify-center gap-1.5 bg-transparent border-0 p-1 cursor-pointer focus:outline-none"
+      >
+        <svg viewBox="0 0 80 100" class="w-20 h-24 drop-shadow-md" aria-hidden="true">
+          <path d="M16 14 L64 14 L56 88 Q40 94 24 88 Z" fill="#e0f2fe" fill-opacity="0.45" />
+          <path d="M19 36 Q29 31 40 36 T61 36 L55 86 Q40 92 25 86 Z" fill="#0ea5e9" />
+          <path d="M19 36 Q29 41 40 36 T61 36 L60 44 Q40 48 20 44 Z" fill="#38bdf8" />
+          <circle cx="32" cy="60" r="2.6" fill="#e0f2fe" opacity="0.85" />
+          <circle cx="46" cy="70" r="2" fill="#ffffff" opacity="0.8" />
+          <path d="M16 14 L24 88 Q40 94 56 88 L64 14" fill="none" stroke="#1e293b" stroke-width="3.2" stroke-linejoin="round" />
+          <ellipse cx="40" cy="14" rx="24" ry="4.2" fill="none" stroke="#1e293b" stroke-width="3" />
+          <line x1="25" y1="24" x2="29" y2="78" stroke="#ffffff" stroke-width="3" stroke-linecap="round" opacity="0.55" />
+        </svg>
+        <span class="text-sm font-extrabold text-slate-900">Wasser</span>
+      </button>
+
+      <!-- 2. Bier -->
+      <button
+        type="button"
+        data-flavor="beer"
+        aria-label="Bier auswählen"
+        class="flavor-card flex flex-col items-center justify-center gap-1.5 bg-transparent border-0 p-1 cursor-pointer focus:outline-none"
+      >
+        <svg viewBox="0 0 80 100" class="w-20 h-24 drop-shadow-md" aria-hidden="true">
+          <path d="M16 14 L64 14 L56 88 Q40 94 24 88 Z" fill="#fef3c7" fill-opacity="0.4" />
+          <path d="M19 34 Q29 30 40 34 T61 34 L55 86 Q40 92 25 86 Z" fill="#f59e0b" />
+          <path d="M19 34 Q29 38 40 34 T61 34 L60 44 Q40 48 20 44 Z" fill="#fbbf24" />
+          <!-- Schaumkrone -->
+          <path d="M18 34 C16 26 24 22 30 26 C34 19 46 19 50 26 C56 22 64 26 62 34 Z" fill="#fefce8" stroke="#1e293b" stroke-width="1.6" stroke-linejoin="round" />
+          <circle cx="33" cy="62" r="2.2" fill="#fef08a" opacity="0.85" />
+          <circle cx="45" cy="72" r="1.8" fill="#fef9c3" opacity="0.8" />
+          <path d="M16 14 L24 88 Q40 94 56 88 L64 14" fill="none" stroke="#1e293b" stroke-width="3.2" stroke-linejoin="round" />
+          <ellipse cx="40" cy="14" rx="24" ry="4.2" fill="none" stroke="#1e293b" stroke-width="3" />
+          <line x1="25" y1="26" x2="29" y2="78" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round" opacity="0.48" />
+        </svg>
+        <span class="text-sm font-extrabold text-slate-900">Bier</span>
+      </button>
+
+      <!-- 3. Cola -->
+      <button
+        type="button"
+        data-flavor="cola"
+        aria-label="Cola auswählen"
+        class="flavor-card flex flex-col items-center justify-center gap-1.5 bg-transparent border-0 p-1 cursor-pointer focus:outline-none"
+      >
+        <svg viewBox="0 0 80 100" class="w-20 h-24 drop-shadow-md" aria-hidden="true">
+          <path d="M16 14 L64 14 L56 88 Q40 94 24 88 Z" fill="#e7e5e4" fill-opacity="0.4" />
+          <path d="M19 36 Q29 31 40 36 T61 36 L55 86 Q40 92 25 86 Z" fill="#3f1d0d" />
+          <path d="M19 36 Q29 41 40 36 T61 36 L60 44 Q40 48 20 44 Z" fill="#7c2d12" />
+          <circle cx="31" cy="58" r="2" fill="#fed7aa" opacity="0.7" />
+          <circle cx="47" cy="68" r="1.7" fill="#fef3c7" opacity="0.65" />
+          <circle cx="38" cy="76" r="1.5" fill="#fde68a" opacity="0.6" />
+          <path d="M16 14 L24 88 Q40 94 56 88 L64 14" fill="none" stroke="#1e293b" stroke-width="3.2" stroke-linejoin="round" />
+          <ellipse cx="40" cy="14" rx="24" ry="4.2" fill="none" stroke="#1e293b" stroke-width="3" />
+          <line x1="25" y1="24" x2="29" y2="78" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round" opacity="0.42" />
+        </svg>
+        <span class="text-sm font-extrabold text-slate-900">Cola</span>
+      </button>
+
+      <!-- 4. Orangensaft -->
+      <button
+        type="button"
+        data-flavor="orange"
+        aria-label="Orangensaft auswählen"
+        class="flavor-card flex flex-col items-center justify-center gap-1.5 bg-transparent border-0 p-1 cursor-pointer focus:outline-none"
+      >
+        <svg viewBox="0 0 80 100" class="w-20 h-24 drop-shadow-md" aria-hidden="true">
+          <path d="M16 14 L64 14 L56 88 Q40 94 24 88 Z" fill="#ffedd5" fill-opacity="0.45" />
+          <path d="M19 36 Q29 31 40 36 T61 36 L55 86 Q40 92 25 86 Z" fill="#f97316" />
+          <path d="M19 36 Q29 41 40 36 T61 36 L60 44 Q40 48 20 44 Z" fill="#fb923c" />
+          <circle cx="32" cy="60" r="2.2" fill="#fed7aa" opacity="0.8" />
+          <circle cx="46" cy="70" r="1.8" fill="#ffedd5" opacity="0.75" />
+          <path d="M16 14 L24 88 Q40 94 56 88 L64 14" fill="none" stroke="#1e293b" stroke-width="3.2" stroke-linejoin="round" />
+          <ellipse cx="40" cy="14" rx="24" ry="4.2" fill="none" stroke="#1e293b" stroke-width="3" />
+          <line x1="25" y1="24" x2="29" y2="78" stroke="#ffffff" stroke-width="2.8" stroke-linecap="round" opacity="0.52" />
+        </svg>
+        <span class="text-sm font-extrabold text-slate-900">Orangensaft</span>
+      </button>
+    </div>
+
+    <button
+      id="flavor-back-btn"
+      type="button"
+      aria-label="Zurück zum Menü"
+      class="menu-start-btn mt-8 w-36 h-11 rounded-2xl bg-gradient-to-b from-white to-sky-50 hover:from-white hover:to-sky-100 text-slate-900 border-[3px] border-slate-800 flex items-center justify-center cursor-pointer focus:outline-none"
+    >
+      <span class="text-base font-black tracking-wider leading-none">ZURÜCK</span>
+    </button>
+  </div>
+
   <!-- 10.000-ML-MEILENSTEIN-POP-UP (mittig über der App) -->
   <div
     id="milestone-modal"
@@ -857,6 +1121,7 @@
       ];
 
       // DOM-Referenzen
+      const elHomeBtn = document.getElementById('home-btn');
       const elVesselName = document.getElementById('vessel-name');
       const elVesselProgress = document.getElementById('vessel-progress');
       const elTotalDisplay = document.getElementById('total-display');
@@ -882,15 +1147,81 @@
       // Menübildschirm-Elemente
       const elMenuScreen = document.getElementById('menu-screen');
       const elMenuStartBtn = document.getElementById('menu-start-btn');
+      const elMenuFlavorBtn = document.getElementById('menu-flavor-btn');
       const elMenuWaterTilt = document.getElementById('menu-water-tilt');
+
+      // Geschmack-Auswahl-Elemente
+      const elFlavorScreen = document.getElementById('flavor-screen');
+      const elFlavorBackBtn = document.getElementById('flavor-back-btn');
+      const elFlavorCards = document.querySelectorAll('#flavor-screen .flavor-card');
 
       // Zustand
       let state = {
         lifetimeTotal: 0,
         todayTotal: 0,
         currentDateKey: getTodayDateKey(),
-        bucketMilestoneDone: false
+        bucketMilestoneDone: false,
+        flavor: 'water'
       };
+
+      // Farb-Paletten für alle 4 Getränke-Skins (Menü & Gefäße)
+      const FLAVORS = {
+        water: {
+          front: ['#38bdf8', '#0ea5e9', '#0284c7'],
+          back: ['#7dd3fc', '#0284c7'],
+          bubbleA: '#e0f2fe',
+          bubbleB: '#ffffff'
+        },
+        beer: {
+          front: ['#fbbf24', '#f59e0b', '#b45309'],
+          back: ['#fef3c7', '#d97706'],
+          bubbleA: '#fef9c3',
+          bubbleB: '#fef08a'
+        },
+        cola: {
+          front: ['#7c2d12', '#3f1d0d', '#1c0d07'],
+          back: ['#9a3412', '#29120a'],
+          bubbleA: '#fed7aa',
+          bubbleB: '#fde68a'
+        },
+        orange: {
+          front: ['#fb923c', '#f97316', '#c2410c'],
+          back: ['#fdba74', '#ea580c'],
+          bubbleA: '#ffedd5',
+          bubbleB: '#fed7aa'
+        }
+      };
+
+      function setGradientColors(gradId, colors) {
+        const grad = document.getElementById(gradId);
+        if (!grad) return;
+        const stops = grad.querySelectorAll('stop');
+        for (let i = 0; i < stops.length && i < colors.length; i++) {
+          stops[i].setAttribute('stop-color', colors[i]);
+        }
+      }
+
+      function applyFlavor() {
+        const key = FLAVORS[state.flavor] ? state.flavor : 'water';
+        state.flavor = key;
+        document.body.setAttribute('data-flavor', key);
+        const palette = FLAVORS[key];
+
+        // Menü-Wasser umfärben
+        setGradientColors('menuWaterFrontGrad', palette.front);
+        setGradientColors('menuWaterBackGrad', palette.back);
+
+        // Gefäß-Wasser umfärben
+        setGradientColors('waterFrontGrad', palette.front);
+        setGradientColors('waterBackGrad', palette.back);
+
+        // Aktives Glas im 2x2-Raster ausgrauen
+        elFlavorCards.forEach(function (card) {
+          const isActive = card.getAttribute('data-flavor') === key;
+          card.classList.toggle('is-selected', isActive);
+          card.disabled = isActive;
+        });
+      }
       let limitBypassed = false;
       let isMilestoneOpen = false;
       let currentRenderedVesselId = null;
@@ -1580,6 +1911,9 @@
             }
             if (typeof parsed.bucketMilestoneDone === 'boolean') {
               state.bucketMilestoneDone = parsed.bucketMilestoneDone;
+            }
+            if (typeof parsed.flavor === 'string' && FLAVORS[parsed.flavor]) {
+              state.flavor = parsed.flavor;
             }
           }
         } catch (err) {
@@ -2788,12 +3122,41 @@
                   <g id="water-slosh">
                     <path class="wave-back" fill="url(#waterBackGrad)"
                       d="M-240 4 Q-210 -4 -180 4 T-120 4 T-60 4 T0 4 T60 4 T120 4 T180 4 T240 4 T300 4 T360 4 T420 4 T480 4 T540 4 T600 4 T660 4 T720 4 L720 360 L-240 360 Z" />
-                    <path class="wave-front" fill="url(#waterFrontGrad)"
-                      d="M-240 6 Q-210 14 -180 6 T-120 6 T-60 6 T0 6 T60 6 T120 6 T180 6 T240 6 T300 6 T360 6 T420 6 T480 6 T540 6 T600 6 T660 6 T720 6 L720 360 L-240 360 Z" />
-                    <circle class="bubble-1" cx="96" cy="95" r="3.2" fill="#e0f2fe" />
-                    <circle class="bubble-2" cx="128" cy="115" r="2.4" fill="#ffffff" />
-                    <circle class="bubble-3" cx="144" cy="88" r="2.8" fill="#e0f2fe" />
-                    <circle class="bubble-4" cx="110" cy="128" r="2.0" fill="#ffffff" />
+                    <g class="wave-front">
+                      <path fill="url(#waterFrontGrad)"
+                        d="M-240 6 Q-210 14 -180 6 T-120 6 T-60 6 T0 6 T60 6 T120 6 T180 6 T240 6 T300 6 T360 6 T420 6 T480 6 T540 6 T600 6 T660 6 T720 6 L720 360 L-240 360 Z" />
+                      <!-- Bier-Schaumkrone (bewegt sich in derselben Gruppe 100 % synchron mit der vorderen Welle) -->
+                      <path class="flavor-only-beer" fill="none" stroke="#fefce8" stroke-width="10" stroke-linecap="round" opacity="0.98"
+                        d="M-240 6 Q-210 14 -180 6 T-120 6 T-60 6 T0 6 T60 6 T120 6 T180 6 T240 6 T300 6 T360 6 T420 6 T480 6 T540 6 T600 6 T660 6 T720 6" />
+                    </g>
+
+                    <!-- Standard-Bläschen (bei Orangensaft ausgeblendet) -->
+                    <g class="water-default-bubbles">
+                      <circle class="bubble-1" cx="96" cy="95" r="3.2" fill="#e0f2fe" />
+                      <circle class="bubble-2" cx="128" cy="115" r="2.4" fill="#ffffff" />
+                      <circle class="bubble-3" cx="144" cy="88" r="2.8" fill="#e0f2fe" />
+                      <circle class="bubble-4" cx="110" cy="128" r="2.0" fill="#ffffff" />
+                    </g>
+
+                    <!-- Viele strikt senkrecht nach oben blubbernde Sprudel-Bläschen (nur bei Cola, weißlich-klar) -->
+                    <g class="flavor-only-cola" fill="#f8fafc" fill-opacity="0.78">
+                      <circle class="cola-fizz-1" cx="76" cy="145" r="1.7" />
+                      <circle class="cola-fizz-2" cx="84" cy="175" r="1.5" />
+                      <circle class="cola-fizz-3" cx="92" cy="130" r="1.9" />
+                      <circle class="cola-fizz-4" cx="100" cy="160" r="1.6" />
+                      <circle class="cola-fizz-1" cx="108" cy="185" r="1.8" />
+                      <circle class="cola-fizz-3" cx="116" cy="125" r="1.7" />
+                      <circle class="cola-fizz-2" cx="124" cy="165" r="1.5" />
+                      <circle class="cola-fizz-4" cx="132" cy="140" r="1.9" />
+                      <circle class="cola-fizz-1" cx="140" cy="180" r="1.6" />
+                      <circle class="cola-fizz-3" cx="148" cy="128" r="1.8" />
+                      <circle class="cola-fizz-2" cx="156" cy="160" r="1.5" />
+                      <circle class="cola-fizz-4" cx="164" cy="135" r="1.7" />
+                      <circle class="cola-fizz-1" cx="88" cy="112" r="1.4" />
+                      <circle class="cola-fizz-2" cx="112" cy="108" r="1.5" />
+                      <circle class="cola-fizz-3" cx="136" cy="110" r="1.6" />
+                      <circle class="cola-fizz-4" cx="152" cy="114" r="1.4" />
+                    </g>
                   </g>
                 </g>
               </g>
@@ -2813,6 +3176,7 @@
         `;
 
         currentRenderedVesselId = vessel.id;
+        applyFlavor();
 
         if (vessel.id === 'aquarium') {
           initAquariumLife(surfaceY);
@@ -3979,6 +4343,64 @@
       /**
        * EVENT-LISTENER
        */
+      if (elHomeBtn && elMenuScreen) {
+        elHomeBtn.addEventListener('click', function () {
+          triggerHaptic(14);
+          elMenuScreen.classList.remove('hidden');
+          requestAnimationFrame(function () {
+            elMenuScreen.classList.remove('is-hidden');
+          });
+        });
+      }
+
+      if (elMenuFlavorBtn && elFlavorScreen) {
+        elMenuFlavorBtn.addEventListener('click', function () {
+          requestIosTiltPermission();
+          ensureAudioContext();
+          playWaterGlugSound(0.45);
+          triggerHaptic(18);
+          elMenuFlavorBtn.classList.add('is-pressed');
+          setTimeout(function () {
+            elMenuFlavorBtn.classList.remove('is-pressed');
+            if (elMenuScreen) elMenuScreen.classList.add('is-flavor-open');
+            elFlavorScreen.classList.remove('hidden');
+            elFlavorScreen.classList.add('flex');
+            requestAnimationFrame(function () {
+              elFlavorScreen.classList.remove('is-hidden');
+            });
+          }, 110);
+        });
+      }
+
+      if (elFlavorBackBtn && elFlavorScreen) {
+        elFlavorBackBtn.addEventListener('click', function () {
+          triggerHaptic(14);
+          elFlavorBackBtn.classList.add('is-pressed');
+          setTimeout(function () {
+            elFlavorBackBtn.classList.remove('is-pressed');
+            elFlavorScreen.classList.add('is-hidden');
+            if (elMenuScreen) elMenuScreen.classList.remove('is-flavor-open');
+            setTimeout(function () {
+              elFlavorScreen.classList.add('hidden');
+              elFlavorScreen.classList.remove('flex');
+            }, 320);
+          }, 100);
+        });
+      }
+
+      elFlavorCards.forEach(function (card) {
+        card.addEventListener('click', function () {
+          const chosen = card.getAttribute('data-flavor');
+          if (!chosen || !FLAVORS[chosen] || chosen === state.flavor) return;
+          state.flavor = chosen;
+          saveState();
+          applyFlavor();
+          ensureAudioContext();
+          playWaterGlugSound(0.55);
+          triggerHaptic(16);
+        });
+      });
+
       if (elMenuStartBtn && elMenuScreen) {
         elMenuStartBtn.addEventListener('click', function () {
           requestIosTiltPermission();
@@ -4082,6 +4504,7 @@
       initNightStars();
       initDynamicSkyElements();
       loadState();
+      applyFlavor();
       applyTimeTheme();
       updateUI();
       initTiltPhysics();
