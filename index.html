@@ -155,9 +155,301 @@
     .animate-modal-pop {
       animation: modalPopIn 0.34s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
     }
+
+    /* Tageszeit-Stimmungen (Hintergrund & sanfte Übergänge) */
+    body {
+      transition: background 0.8s ease, color 0.45s ease;
+    }
+
+    /* Morgens (05:00 - 11:59): Frisches, klares Himmelblau mit zarter Morgensonne */
+    body.theme-morning {
+      background: linear-gradient(180deg, #93c5fd 0%, #dbeafe 44%, #fef9c3 100%);
+      color: #1e293b;
+    }
+
+    /* Tagsüber (12:00 - 16:59): Strahlendes, freundliches Tagesblau */
+    body.theme-day {
+      background: linear-gradient(180deg, #7dd3fc 0%, #e0f2fe 52%, #f0f9ff 100%);
+      color: #1e293b;
+    }
+
+    /* Abends (17:00 - 20:59): Warmes Abendrot / Sonnenuntergang */
+    body.theme-evening {
+      background: linear-gradient(180deg, #7c3aed 0%, #fb7185 38%, #fdba74 74%, #fef08a 100%);
+      color: #1e293b;
+    }
+
+    /* Nachts (21:00 - 04:59): Ruhiger Dark-Mode mit tiefem Nachthimmel */
+    body.theme-night {
+      background: linear-gradient(180deg, #020617 0%, #0f172a 52%, #1e293b 100%);
+      color: #f1f5f9;
+    }
+
+    /* Lesbare Kontraste im Nacht-Dark-Mode */
+    body.theme-night #total-display {
+      color: #f8fafc;
+    }
+
+    body.theme-night #today-display {
+      color: #94a3b8;
+    }
+
+    body.theme-night .vessel-badge {
+      background-color: rgba(30, 41, 59, 0.85);
+      border-color: rgba(148, 163, 184, 0.55);
+    }
+
+    body.theme-night #vessel-name {
+      color: #f1f5f9;
+    }
+
+    body.theme-night #vessel-progress {
+      color: #38bdf8;
+    }
+
+    body.theme-night #undo-btn {
+      background-color: rgba(30, 41, 59, 0.78);
+      border-color: rgba(148, 163, 184, 0.55);
+      color: #e2e8f0;
+    }
+
+    body.theme-night #undo-btn:hover:not(:disabled) {
+      background-color: rgba(51, 65, 85, 0.92);
+    }
+
+    body.theme-night #limit-banner {
+      background-color: rgba(120, 53, 15, 0.85);
+      border-color: #f59e0b;
+      color: #fef3c7;
+    }
+
+    /* ============================================================
+       LEBENDIGE TAGESZEIT-HIMMELSKULISSE (HINTERGRUND)
+       ============================================================ */
+    .sky-scene {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      transition: opacity 0.9s ease;
+      pointer-events: none;
+    }
+
+    body.theme-morning .sky-scene-morning { opacity: 1; }
+    body.theme-day .sky-scene-day { opacity: 1; }
+    body.theme-evening .sky-scene-evening { opacity: 1; }
+    body.theme-night .sky-scene-night { opacity: 1; }
+
+    /* Sanftes Pulsieren für Sonne & Mond */
+    @keyframes celestialGlow {
+      0%, 100% { transform: scale(1); opacity: 0.92; }
+      50% { transform: scale(1.07); opacity: 1; }
+    }
+
+    .celestial-pulse {
+      animation: celestialGlow 6.5s ease-in-out infinite;
+    }
+
+    /* MORGEN: Angenehm helle Sonne auf mittlerer Höhe */
+    .morning-sun {
+      position: absolute;
+      right: 10%;
+      top: 34%;
+      width: 82px;
+      height: 82px;
+      border-radius: 9999px;
+      background: radial-gradient(circle, #ffffff 0%, #fef9c3 48%, #fde047 84%, rgba(253, 224, 71, 0) 100%);
+      box-shadow: 0 0 36px 14px rgba(254, 240, 138, 0.72), 0 0 80px 30px rgba(253, 224, 71, 0.32);
+    }
+
+    /* MORGEN: Dynamische ferne Vögel (Flügelschlag & Gleitflug per JS) */
+    .sky-bird-dynamic {
+      position: absolute;
+      left: 0;
+      top: 0;
+      will-change: transform, opacity;
+      pointer-events: none;
+    }
+
+    /* TAG: Herrlich helle Sonne am höchsten Punkt */
+    .day-sun {
+      position: absolute;
+      right: 12%;
+      top: 7%;
+      width: 90px;
+      height: 90px;
+      border-radius: 9999px;
+      background: radial-gradient(circle, #ffffff 0%, #fef9c3 42%, #fde047 76%, rgba(250, 204, 21, 0) 100%);
+      box-shadow: 0 0 42px 18px rgba(254, 249, 195, 0.88), 0 0 96px 42px rgba(250, 204, 21, 0.34);
+    }
+
+    /* TAG: Zufällige einzelne weiße Wolken (per JS erzeugt) */
+    .sky-cloud-dynamic {
+      position: absolute;
+      left: 0;
+      top: 0;
+      will-change: transform, opacity;
+      filter: drop-shadow(0 6px 12px rgba(14, 165, 233, 0.11));
+      pointer-events: none;
+    }
+
+    /* ABEND: Untergehende, orange-rötliche Sonne, die am Horizont oberhalb der Gefäße versinkt */
+    .evening-horizon-stage {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 0;
+      height: 41%;
+      overflow: hidden;
+    }
+
+    .evening-sun {
+      position: absolute;
+      left: 50%;
+      bottom: -48px;
+      width: 118px;
+      height: 118px;
+      margin-left: -59px;
+      border-radius: 9999px;
+      background: radial-gradient(circle at 50% 34%, #fef08a 0%, #fb923c 38%, #f97316 68%, #dc2626 94%, rgba(220, 38, 38, 0) 100%);
+      box-shadow: 0 0 46px 18px rgba(251, 146, 60, 0.72), 0 0 110px 44px rgba(244, 63, 94, 0.42);
+    }
+
+    .evening-horizon-glow {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 44%;
+      background: radial-gradient(ellipse 75% 80% at 50% 100%, rgba(254, 215, 170, 0.7) 0%, rgba(251, 146, 60, 0.36) 45%, transparent 100%);
+    }
+
+    .evening-horizon-line {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 41%;
+      height: 1px;
+      opacity: 0.65;
+      background: linear-gradient(90deg, rgba(251, 146, 60, 0) 6%, rgba(254, 240, 138, 0.45) 35%, rgba(255, 255, 255, 0.62) 50%, rgba(254, 240, 138, 0.45) 65%, rgba(251, 146, 60, 0) 94%);
+      box-shadow: 0 0 6px 1px rgba(251, 146, 60, 0.24);
+    }
+
+    .evening-horizon-haze {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 41%;
+      height: 18%;
+      background: linear-gradient(180deg, rgba(251, 146, 60, 0.28) 0%, rgba(253, 186, 116, 0.1) 48%, transparent 100%);
+    }
+
+    /* NACHT: Hochstehender, mystisch weiß leuchtender Mond */
+    .night-moon {
+      position: absolute;
+      right: 12%;
+      top: 9%;
+      width: 68px;
+      height: 68px;
+      border-radius: 9999px;
+      background: radial-gradient(circle at 36% 34%, #ffffff 0%, #f8fafc 52%, #e2e8f0 84%, #cbd5e1 100%);
+      box-shadow: 0 0 28px 10px rgba(248, 250, 252, 0.45), 0 0 72px 26px rgba(186, 230, 253, 0.24);
+    }
+
+    /* NACHT: Lebhaft funkelnde Sterne */
+    @keyframes starTwinkle {
+      0%, 100% {
+        opacity: 0.12;
+        transform: scale(0.65);
+        box-shadow: 0 0 3px rgba(224, 242, 254, 0.4);
+      }
+      35% {
+        opacity: 0.72;
+        transform: scale(1.1);
+        box-shadow: 0 0 8px rgba(224, 242, 254, 0.85);
+      }
+      50% {
+        opacity: 1;
+        transform: scale(1.52);
+        box-shadow: 0 0 12px 2px rgba(255, 255, 255, 0.98), 0 0 20px rgba(186, 230, 253, 0.75);
+      }
+      70% {
+        opacity: 0.45;
+        transform: scale(0.88);
+        box-shadow: 0 0 5px rgba(224, 242, 254, 0.6);
+      }
+    }
+
+    .night-star {
+      position: absolute;
+      border-radius: 9999px;
+      background: #ffffff;
+      box-shadow: 0 0 8px rgba(224, 242, 254, 0.9);
+      animation-name: starTwinkle;
+      animation-timing-function: ease-in-out;
+      animation-iteration-count: infinite;
+    }
+
+    /* NACHT: Dynamische Sternschnuppen (wechselnde Winkel & Richtungen per JS) */
+    .shooting-star-dynamic {
+      position: absolute;
+      left: 0;
+      top: 0;
+      height: 2px;
+      border-radius: 9999px;
+      background: linear-gradient(90deg, rgba(255, 255, 255, 0) 0%, rgba(186, 230, 253, 0.68) 62%, rgba(255, 255, 255, 1) 100%);
+      box-shadow: 0 0 8px rgba(224, 242, 254, 0.92);
+      transform-origin: right center;
+      will-change: transform, opacity;
+      pointer-events: none;
+    }
   </style>
 </head>
-<body class="bg-gradient-to-b from-sky-100/80 via-white to-sky-100 text-slate-800 h-[100dvh] w-full overflow-hidden flex flex-col items-center">
+<body class="theme-day text-slate-800 h-[100dvh] w-full overflow-hidden flex flex-col items-center relative">
+
+  <!-- LEBENDIGE TAGESZEIT-HIMMELSKULISSE (HINTERGRUND, BLOCKIERT KEINE KLICKS) -->
+  <div id="sky-backdrop" aria-hidden="true" class="fixed inset-0 pointer-events-none overflow-hidden z-0">
+
+    <!-- 1. MORGEN: Helle Sonne auf mittlerer Höhe + ferne fliegende Vögel -->
+    <div class="sky-scene sky-scene-morning">
+      <div class="morning-sun celestial-pulse"></div>
+      <!-- Dynamische Morgenvögel (werden zufällig per JS gesteuert) -->
+      <div id="morning-birds-layer" class="absolute inset-0"></div>
+    </div>
+
+    <!-- 2. TAG: Herrlich helle Sonne am höchsten + vereinzelte weiße Wolken -->
+    <div class="sky-scene sky-scene-day">
+      <div class="day-sun celestial-pulse"></div>
+      <!-- Dynamische, zufällig erscheinende Tageswolken -->
+      <div id="day-clouds-layer" class="absolute inset-0"></div>
+    </div>
+
+    <!-- 3. ABEND: Untergehende, orange-rötliche Sonne, die am Horizont oberhalb der Gefäße versinkt -->
+    <div class="sky-scene sky-scene-evening">
+      <div class="evening-horizon-stage">
+        <div class="evening-horizon-glow"></div>
+        <div class="evening-sun celestial-pulse"></div>
+      </div>
+      <div class="evening-horizon-line"></div>
+      <div class="evening-horizon-haze"></div>
+    </div>
+
+    <!-- 4. NACHT: Mystisch weißer Mond + funkelnde Sterne + vereinzelte Sternschnuppen -->
+    <div class="sky-scene sky-scene-night">
+      <div class="night-moon celestial-pulse">
+        <svg viewBox="0 0 68 68" class="w-full h-full">
+          <circle cx="24" cy="23" r="5.5" fill="#cbd5e1" opacity="0.34" />
+          <circle cx="43" cy="36" r="7.2" fill="#cbd5e1" opacity="0.28" />
+          <circle cx="29" cy="45" r="3.8" fill="#cbd5e1" opacity="0.32" />
+          <circle cx="45" cy="19" r="2.8" fill="#cbd5e1" opacity="0.26" />
+        </svg>
+      </div>
+      <!-- Funkelndes Sternenfeld (wird beim Start dynamisch gefüllt) -->
+      <div id="night-stars-layer" class="absolute inset-0"></div>
+      <!-- Dynamische Sternschnuppen (wechselnde Winkel & Richtungen per JS) -->
+      <div id="night-shooting-stars-layer" class="absolute inset-0"></div>
+    </div>
+
+  </div>
 
   <!-- UNAUFFÄLLIGE DEBUG-LEISTE AM OBEREN BILDRAND -->
   <aside aria-label="Test- und Debug-Leiste" class="w-full bg-slate-900/90 text-slate-200 px-2 py-1.5 flex items-center justify-center flex-wrap gap-1.5 text-[11px] font-semibold shrink-0 z-20 border-b border-slate-700/80">
@@ -192,6 +484,14 @@
       🔊 Test
     </button>
     <button
+      id="debug-time-theme"
+      type="button"
+      class="px-2 py-0.5 rounded bg-violet-600/85 hover:bg-violet-500 active:scale-95 text-white transition cursor-pointer"
+      title="Tageszeit-Stimmung simulieren (Standard: Auto über Geräteuhr)"
+    >
+      Zeit: Auto
+    </button>
+    <button
       id="debug-reset"
       type="button"
       class="px-2 py-0.5 rounded bg-slate-700 hover:bg-slate-600 active:scale-95 text-slate-100 transition cursor-pointer"
@@ -201,12 +501,12 @@
     </button>
   </aside>
 
-  <!-- HAUPT-CONTAINER (Mobile-first, 1-Screen ohne Scrollen) -->
-  <main class="w-full max-w-md flex-1 min-h-0 flex flex-col justify-between px-5 pt-4 pb-7">
+  <!-- HAUPT-CONTAINER (Mobile-first, 1-Screen ohne Scrollen, über der Himmelskulisse) -->
+  <main class="relative z-10 w-full max-w-md flex-1 min-h-0 flex flex-col justify-between px-5 pt-4 pb-7">
 
     <!-- 1. KOPFBEREICH: Gefäß-Badge, Gesamtzähler & Tagesstand -->
     <header class="text-center flex flex-col items-center gap-1 shrink-0">
-      <div class="inline-flex items-center gap-2 bg-white border-2 border-slate-800 rounded-full px-4 py-1 shadow-sm">
+      <div class="vessel-badge inline-flex items-center gap-2 bg-white border-2 border-slate-800 rounded-full px-4 py-1 shadow-sm transition-colors duration-300">
         <span id="vessel-name" class="text-xs sm:text-sm font-extrabold tracking-wide text-slate-800 uppercase">Glas</span>
         <span class="text-slate-300">•</span>
         <span id="vessel-progress" class="text-xs font-bold text-sky-600">0 / 200 ml</span>
@@ -333,6 +633,7 @@
       const elDebugNextDay = document.getElementById('debug-next-day');
       const elDebugToggleLimit = document.getElementById('debug-toggle-limit');
       const elDebugTestSound = document.getElementById('debug-test-sound');
+      const elDebugTimeTheme = document.getElementById('debug-time-theme');
       const elDebugReset = document.getElementById('debug-reset');
 
       // 10.000-ml-Meilenstein-Elemente
@@ -352,6 +653,17 @@
       let currentRenderedVesselId = null;
       let currentSurfaceY = 260;
       let currentFillRatio = 0;
+
+      // Tageszeit-Stimmung: 'auto' nutzt die echte Geräteuhr, sonst simulierte Tageszeit
+      const TIME_MODES = ['auto', 'morning', 'day', 'evening', 'night'];
+      const TIME_MODE_LABELS = {
+        auto: 'Zeit: Auto',
+        morning: '☀️ Morgen',
+        day: '🌤️ Tag',
+        evening: '🌅 Abend',
+        night: '🌙 Nacht'
+      };
+      let simulatedTimeIndex = 0;
 
       // Audio-Kontext & sequenzieller Quack-Zähler
       let audioCtx = null;
@@ -389,6 +701,462 @@
       let tiltListenerAttached = false;
       let tiltPermissionPending = false;
       let tiltPermissionDenied = false;
+
+      /**
+       * FUNKELNDES STERNENFELD FÜR DEN NACHTHIMMEL INITIALISIEREN
+       */
+      function initNightStars() {
+        const container = document.getElementById('night-stars-layer');
+        if (!container) return;
+
+        // Harmonisch verteilte Stern-Positionen (x%, y%, Größe in px, Funkel-Dauer, Verzögerung)
+        const starSpecs = [
+          [7, 11, 2.2, 3.1, 0.2],   [16, 19, 1.8, 4.2, 1.1],  [24, 9, 2.6, 2.8, 0.6],
+          [33, 16, 1.5, 3.8, 2.0],  [42, 12, 2.0, 4.5, 0.4],  [54, 8, 2.4, 3.2, 1.7],
+          [63, 18, 1.6, 4.0, 0.9],  [71, 11, 2.2, 2.9, 2.3],  [91, 16, 1.9, 3.6, 0.5],
+          [11, 31, 1.6, 4.4, 1.4],  [21, 27, 2.3, 3.0, 2.6],  [37, 29, 1.4, 3.7, 0.8],
+          [59, 28, 2.1, 4.1, 1.9],  [78, 30, 1.7, 3.3, 0.3],  [88, 26, 2.4, 2.7, 1.5],
+          [8, 44, 1.8, 3.9, 2.1],   [19, 49, 1.5, 4.6, 0.7],  [29, 41, 2.0, 3.4, 1.2],
+          [69, 43, 1.6, 4.3, 2.5],  [83, 47, 2.1, 3.1, 0.9],  [93, 39, 1.5, 3.8, 1.8],
+          [14, 61, 1.4, 4.2, 0.4],  [48, 22, 1.6, 3.5, 2.8],  [86, 59, 1.7, 4.0, 1.3],
+          [5, 23, 2.0, 2.9, 1.6],   [51, 36, 1.4, 4.5, 0.2]
+        ];
+
+        const frag = document.createDocumentFragment();
+        for (let i = 0; i < starSpecs.length; i++) {
+          const s = starSpecs[i];
+          const el = document.createElement('span');
+          el.className = 'night-star';
+          el.style.left = s[0] + '%';
+          el.style.top = s[1] + '%';
+          el.style.width = s[2] + 'px';
+          el.style.height = s[2] + 'px';
+          el.style.animationDuration = (s[3] * 0.72).toFixed(2) + 's';
+          el.style.animationDelay = '-' + s[4] + 's';
+          frag.appendChild(el);
+        }
+        container.appendChild(frag);
+      }
+
+      /**
+       * DYNAMISCHE MORGENVÖGEL (FLÜGELSCHLAG & GLEITFLUG) & ZUFÄLLIGE TAGESWOLKEN
+       */
+      const dynamicBirds = [];
+      const dynamicClouds = [];
+      let nextBirdSpawnIn = 0.6;
+      let nextCloudSpawnIn = 1.8;
+      let lastSkyAnimTimestamp = 0;
+      let cloudIdCounter = 0;
+      const dynamicShootingStars = [];
+      let nextShootingStarSpawnIn = 1.4;
+
+      // 4 realistische, mehrschichtige Kumulus-Wolken-Vorlagen (Licht, Volumen & weiche Schatten)
+      const CLOUD_TEMPLATES = [
+        {
+          // Breite, flauschige Schönwetterwolke
+          baseShadow: 'M32 68 C22 68 18 61 24 55 C28 49 42 46 56 47 C68 41 96 39 116 44 C136 40 162 43 174 51 C188 52 198 59 194 66 C191 71 178 72 162 72 H46 C38 72 34 70 32 68 Z',
+          puffs: [
+            [48, 56, 22, 14], [74, 46, 28, 21], [108, 40, 34, 25],
+            [142, 46, 27, 20], [168, 55, 22, 14], [110, 56, 54, 15]
+          ],
+          highlights: [
+            [78, 36, 17, 11], [112, 29, 23, 14], [146, 37, 17, 11], [170, 48, 12, 7]
+          ],
+          wisps: [
+            [28, 60, 14, 7], [186, 59, 15, 7]
+          ]
+        },
+        {
+          // Hohe, aufgetürmte Kumuluswolke
+          baseShadow: 'M38 70 C28 70 25 63 32 57 C40 50 56 47 72 48 C88 42 122 42 140 49 C158 48 176 54 180 62 C183 68 174 72 160 72 H52 C44 72 40 71 38 70 Z',
+          puffs: [
+            [56, 58, 21, 13], [80, 48, 26, 20], [106, 35, 31, 26],
+            [134, 43, 27, 21], [158, 55, 22, 14], [108, 58, 50, 14]
+          ],
+          highlights: [
+            [84, 38, 16, 11], [110, 24, 21, 14], [138, 34, 17, 11]
+          ],
+          wisps: [
+            [36, 61, 13, 6], [176, 60, 14, 6]
+          ]
+        },
+        {
+          // Sanft gestreckte, luftige Tageswolke
+          baseShadow: 'M26 67 C18 67 16 60 24 55 C34 49 54 47 74 49 C94 43 128 43 148 50 C168 49 188 53 196 60 C201 65 194 70 178 70 H42 C33 70 28 69 26 67 Z',
+          puffs: [
+            [46, 57, 23, 12], [78, 50, 29, 17], [114, 46, 33, 19],
+            [148, 51, 28, 16], [176, 58, 21, 11], [112, 58, 62, 12]
+          ],
+          highlights: [
+            [82, 41, 18, 9], [118, 37, 22, 11], [152, 43, 17, 9]
+          ],
+          wisps: [
+            [24, 60, 15, 6], [194, 61, 14, 5.5]
+          ]
+        },
+        {
+          // Kompakte, weiche Doppelkuppel-Wolke
+          baseShadow: 'M46 68 C36 68 33 61 40 55 C48 49 64 47 80 48 C96 42 126 43 142 50 C158 51 170 57 168 64 C166 69 156 71 142 71 H58 C51 71 48 70 46 68 Z',
+          puffs: [
+            [64, 57, 21, 13], [88, 44, 27, 21], [122, 42, 29, 22],
+            [148, 54, 21, 14], [106, 57, 44, 13]
+          ],
+          highlights: [
+            [92, 34, 17, 11], [126, 32, 19, 12], [150, 47, 12, 7]
+          ],
+          wisps: [
+            [44, 60, 13, 6], [166, 59, 12, 6]
+          ]
+        }
+      ];
+
+      function spawnBirdGroup(startInside) {
+        const layer = document.getElementById('morning-birds-layer');
+        if (!layer) return;
+
+        const svgNS = 'http://www.w3.org/2000/svg';
+        const viewW = window.innerWidth || 390;
+        const viewH = window.innerHeight || 780;
+
+        const dir = Math.random() < 0.55 ? 1 : -1;
+        // Meist einzeln, gelegentlich als lockeres Duo oder kleines Trio
+        const roll = Math.random();
+        const groupSize = roll < 0.58 ? 1 : (roll < 0.86 ? 2 : 3);
+        // Flughöhe über den gesamten oberen Himmelsbereich (auch tiefer, aber stets oberhalb der Gefäße)
+        const baseY = viewH * (0.09 + Math.random() * 0.27);
+        const baseSpeed = 24 + Math.random() * 18;
+        const baseStartX = startInside
+          ? viewW * (0.15 + Math.random() * 0.5)
+          : (dir === 1 ? -30 : viewW + 30);
+
+        for (let i = 0; i < groupSize; i++) {
+          const widthPx = 12 + Math.random() * 8;
+          const heightPx = Math.round(widthPx * 0.55);
+          const strokeColor = i === 0 ? '#334155' : (i === 1 ? '#475569' : '#64748b');
+
+          const wrap = document.createElement('div');
+          wrap.className = 'sky-bird-dynamic';
+
+          const svg = document.createElementNS(svgNS, 'svg');
+          svg.setAttribute('width', String(Math.round(widthPx)));
+          svg.setAttribute('height', String(heightPx));
+          svg.setAttribute('viewBox', '0 0 24 14');
+          svg.setAttribute('fill', 'none');
+
+          const path = document.createElementNS(svgNS, 'path');
+          path.setAttribute('stroke', strokeColor);
+          path.setAttribute('stroke-width', '1.8');
+          path.setAttribute('stroke-linecap', 'round');
+          path.setAttribute('fill', 'none');
+          svg.appendChild(path);
+          wrap.appendChild(svg);
+          layer.appendChild(wrap);
+
+          const offsetX = -dir * (i * (16 + Math.random() * 16));
+          const offsetY = (i === 0 ? 0 : (Math.random() - 0.5) * 22);
+          const startY = Math.min(viewH * 0.37, Math.max(viewH * 0.06, baseY + offsetY));
+
+          dynamicBirds.push({
+            el: wrap,
+            pathEl: path,
+            x: baseStartX + offsetX,
+            y: startY,
+            vx: dir * (baseSpeed + (Math.random() - 0.5) * 4),
+            vy: 0,
+            dir: dir,
+            maxOpacity: 0.42 + Math.random() * 0.22,
+            // Wechsel zwischen Flügelschlag-Phase und kurzem Gleitflug
+            isGliding: Math.random() < 0.35,
+            phaseTimer: 0.9 + Math.random() * 1.4,
+            flapPhase: Math.random() * Math.PI * 2,
+            flapFreq: 6.5 + Math.random() * 2.5,
+            driftPhase: Math.random() * Math.PI * 2
+          });
+        }
+      }
+
+      function spawnSingleCloud(startInside) {
+        const layer = document.getElementById('day-clouds-layer');
+        if (!layer) return;
+
+        const svgNS = 'http://www.w3.org/2000/svg';
+        const viewW = window.innerWidth || 390;
+        const viewH = window.innerHeight || 780;
+
+        const uid = ++cloudIdCounter;
+        const tpl = CLOUD_TEMPLATES[Math.floor(Math.random() * CLOUD_TEMPLATES.length)];
+        const widthPx = Math.round(112 + Math.random() * 88);
+        const heightPx = Math.round(widthPx * 0.44);
+        const flip = Math.random() < 0.5 ? -1 : 1;
+
+        const svg = document.createElementNS(svgNS, 'svg');
+        svg.setAttribute('class', 'sky-cloud-dynamic');
+        svg.setAttribute('width', String(widthPx));
+        svg.setAttribute('height', String(heightPx));
+        svg.setAttribute('viewBox', '0 0 220 96');
+        svg.setAttribute('fill', 'none');
+
+        const puffMarkup = tpl.puffs
+          .map(function (p) {
+            return `<ellipse cx="${p[0]}" cy="${p[1]}" rx="${p[2]}" ry="${p[3]}" />`;
+          })
+          .join('');
+
+        const highlightMarkup = tpl.highlights
+          .map(function (h) {
+            return `<ellipse cx="${h[0]}" cy="${h[1]}" rx="${h[2]}" ry="${h[3]}" />`;
+          })
+          .join('');
+
+        const wispMarkup = tpl.wisps
+          .map(function (w) {
+            return `<ellipse cx="${w[0]}" cy="${w[1]}" rx="${w[2]}" ry="${w[3]}" />`;
+          })
+          .join('');
+
+        svg.innerHTML = `
+          <defs>
+            <linearGradient id="cloudBodyGrad-${uid}" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#ffffff" stop-opacity="0.98" />
+              <stop offset="62%" stop-color="#f8fafc" stop-opacity="0.94" />
+              <stop offset="100%" stop-color="#dbeafe" stop-opacity="0.88" />
+            </linearGradient>
+            <linearGradient id="cloudUnderGrad-${uid}" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#cbd5e1" stop-opacity="0.22" />
+              <stop offset="100%" stop-color="#93c5fd" stop-opacity="0.46" />
+            </linearGradient>
+            <filter id="cloudSoftBlur-${uid}" x="-18%" y="-24%" width="136%" height="148%">
+              <feGaussianBlur stdDeviation="2.6" />
+            </filter>
+            <filter id="cloudHighlightBlur-${uid}" x="-20%" y="-25%" width="140%" height="150%">
+              <feGaussianBlur stdDeviation="3.4" />
+            </filter>
+            <filter id="cloudWispBlur-${uid}" x="-28%" y="-35%" width="156%" height="170%">
+              <feGaussianBlur stdDeviation="4.4" />
+            </filter>
+          </defs>
+          <!-- Zarte auslaufende Dunst-Ränder -->
+          <g fill="#ffffff" opacity="0.52" filter="url(#cloudWispBlur-${uid})">
+            ${wispMarkup}
+          </g>
+          <!-- Weicher Unterseiten-Schatten für atmosphärisches Volumen -->
+          <path d="${tpl.baseShadow}" fill="url(#cloudUnderGrad-${uid})" filter="url(#cloudSoftBlur-${uid})" transform="translate(0, 3.5)" />
+          <!-- Hauptkörper aus geschichteten Kumulus-Bäuschen -->
+          <g fill="url(#cloudBodyGrad-${uid})" filter="url(#cloudSoftBlur-${uid})">
+            ${puffMarkup}
+          </g>
+          <!-- Sonnenbeschienene obere Wolkenkuppeln -->
+          <g fill="#ffffff" opacity="0.92" filter="url(#cloudHighlightBlur-${uid})">
+            ${highlightMarkup}
+          </g>
+        `;
+
+        const opacity = 0.78 + Math.random() * 0.2;
+        svg.style.opacity = opacity.toFixed(2);
+        layer.appendChild(svg);
+
+        const startX = startInside
+          ? viewW * (0.06 + Math.random() * 0.56)
+          : -(widthPx + 28);
+        const posY = viewH * (0.06 + Math.random() * 0.22);
+
+        dynamicClouds.push({
+          el: svg,
+          x: startX,
+          y: posY,
+          width: widthPx,
+          vx: 8 + Math.random() * 11,
+          flip: flip
+        });
+      }
+
+      function spawnShootingStar() {
+        const layer = document.getElementById('night-shooting-stars-layer');
+        if (!layer) return;
+
+        const viewW = window.innerWidth || 390;
+        const viewH = window.innerHeight || 780;
+
+        // Zufällige Flugrichtung (links -> rechts oder rechts -> links) und zufälliger Winkel (14° bis 58°)
+        const dir = Math.random() < 0.5 ? 1 : -1;
+        const slopeDeg = 14 + Math.random() * 44;
+        const slopeRad = (slopeDeg * Math.PI) / 180;
+        const speed = 260 + Math.random() * 190;
+        const vx = dir * Math.cos(slopeRad) * speed;
+        const vy = Math.sin(slopeRad) * speed;
+        const angleDeg = (Math.atan2(vy, vx) * 180) / Math.PI;
+
+        const startX = dir === 1
+          ? viewW * (0.04 + Math.random() * 0.52)
+          : viewW * (0.44 + Math.random() * 0.52);
+        const startY = viewH * (0.04 + Math.random() * 0.24);
+        const lengthPx = Math.round(44 + Math.random() * 34);
+        const maxLife = 0.62 + Math.random() * 0.36;
+
+        const el = document.createElement('div');
+        el.className = 'shooting-star-dynamic';
+        el.style.width = lengthPx + 'px';
+        el.style.opacity = '0';
+        layer.appendChild(el);
+
+        dynamicShootingStars.push({
+          el: el,
+          x: startX,
+          y: startY,
+          vx: vx,
+          vy: vy,
+          angleDeg: angleDeg,
+          life: 0,
+          maxLife: maxLife
+        });
+      }
+
+      function animateDynamicSky(timestamp) {
+        if (!lastSkyAnimTimestamp) lastSkyAnimTimestamp = timestamp;
+        const dt = Math.min(0.05, (timestamp - lastSkyAnimTimestamp) / 1000);
+        lastSkyAnimTimestamp = timestamp;
+
+        const viewW = window.innerWidth || 390;
+        const viewH = window.innerHeight || 780;
+        const maxBirdY = viewH * 0.38;
+        const isMorning = document.body.classList.contains('theme-morning');
+        const isDay = document.body.classList.contains('theme-day');
+        const isNight = document.body.classList.contains('theme-night');
+
+        // 1. Morgenvögel aktualisieren & zufällig neu spawnen
+        if (isMorning) {
+          nextBirdSpawnIn -= dt;
+          if (nextBirdSpawnIn <= 0 && dynamicBirds.length < 6) {
+            spawnBirdGroup(false);
+            nextBirdSpawnIn = 3.2 + Math.random() * 5.2;
+          }
+        }
+
+        for (let i = dynamicBirds.length - 1; i >= 0; i--) {
+          const b = dynamicBirds[i];
+          b.phaseTimer -= dt;
+          if (b.phaseTimer <= 0) {
+            b.isGliding = !b.isGliding;
+            b.phaseTimer = b.isGliding
+              ? (0.7 + Math.random() * 1.1)   // Kurzer, ruhiger Gleitflug
+              : (1.1 + Math.random() * 1.5);  // Aktive Flügelschläge
+          }
+
+          let wingTipY, wingArchY, tiltDeg;
+          if (b.isGliding) {
+            // Leicht V-förmig gehaltene Flügel beim Gleiten + sanftes Absinken
+            wingTipY = 5.4;
+            wingArchY = 4.6;
+            b.vy += (6.5 - b.vy) * Math.min(1, dt * 3.5);
+            tiltDeg = b.dir * 3.5;
+          } else {
+            // Natürlicher, dynamischer Flügelschlag + sanfter Auftrieb
+            b.flapPhase += dt * b.flapFreq;
+            const flap = Math.sin(b.flapPhase); // -1 (oben) bis +1 (unten)
+            wingTipY = 6.5 + flap * 4.8;
+            wingArchY = 3.2 + flap * 2.2;
+            const targetVy = -4.5 + Math.cos(b.flapPhase) * 7.5;
+            b.vy += (targetVy - b.vy) * Math.min(1, dt * 5);
+            tiltDeg = b.dir * (-2 + flap * 2.5);
+          }
+
+          b.driftPhase += dt * 0.9;
+          b.x += b.vx * dt;
+          b.y += (b.vy + Math.sin(b.driftPhase) * 2.4) * dt;
+
+          // Sanft oberhalb der Gefäße halten (bei Annäherung natürlich wieder auffliegen)
+          if (b.y > maxBirdY) {
+            b.y = maxBirdY;
+            if (b.isGliding) {
+              b.isGliding = false;
+              b.phaseTimer = 0.9 + Math.random() * 0.9;
+            }
+            if (b.vy > 0) b.vy = -3.5;
+          }
+
+          // Sanftes Ein- und Ausblenden an den Bildschirmrändern
+          const edgeDist = Math.min(b.x + 20, viewW + 20 - b.x);
+          const fade = Math.max(0, Math.min(1, edgeDist / 55));
+
+          b.pathEl.setAttribute(
+            'd',
+            `M1 ${wingTipY.toFixed(1)} Q6.5 ${wingArchY.toFixed(1)} 12 7.5 Q17.5 ${wingArchY.toFixed(1)} 23 ${wingTipY.toFixed(1)}`
+          );
+          b.el.style.opacity = (b.maxOpacity * fade).toFixed(2);
+          b.el.style.transform = `translate3d(${b.x.toFixed(1)}px, ${b.y.toFixed(1)}px, 0) rotate(${tiltDeg.toFixed(1)}deg)`;
+
+          if ((b.dir === 1 && b.x > viewW + 50) || (b.dir === -1 && b.x < -50)) {
+            if (b.el.parentNode) b.el.parentNode.removeChild(b.el);
+            dynamicBirds.splice(i, 1);
+          }
+        }
+
+        // 2. Tageswolken einzeln & zufällig aktualisieren
+        if (isDay) {
+          nextCloudSpawnIn -= dt;
+          if (nextCloudSpawnIn <= 0 && dynamicClouds.length < 4) {
+            spawnSingleCloud(false);
+            nextCloudSpawnIn = 4.5 + Math.random() * 6.5;
+          }
+        }
+
+        for (let i = dynamicClouds.length - 1; i >= 0; i--) {
+          const c = dynamicClouds[i];
+          c.x += c.vx * dt;
+          c.el.style.transform = `translate3d(${c.x.toFixed(1)}px, ${c.y.toFixed(1)}px, 0) scaleX(${c.flip})`;
+
+          if (c.x > viewW + 40) {
+            if (c.el.parentNode) c.el.parentNode.removeChild(c.el);
+            dynamicClouds.splice(i, 1);
+          }
+        }
+
+        // 3. Dynamische Sternschnuppen im Nachthimmel (wechselnde Winkel & Richtungen)
+        if (isNight) {
+          nextShootingStarSpawnIn -= dt;
+          if (nextShootingStarSpawnIn <= 0 && dynamicShootingStars.length < 2) {
+            spawnShootingStar();
+            nextShootingStarSpawnIn = 2.6 + Math.random() * 5.2;
+          }
+        }
+
+        for (let i = dynamicShootingStars.length - 1; i >= 0; i--) {
+          const s = dynamicShootingStars[i];
+          s.life += dt;
+          s.x += s.vx * dt;
+          s.y += s.vy * dt;
+
+          const p = s.life / s.maxLife;
+          if (p >= 1) {
+            if (s.el.parentNode) s.el.parentNode.removeChild(s.el);
+            dynamicShootingStars.splice(i, 1);
+            continue;
+          }
+
+          let alpha = 1;
+          let scaleX = 1;
+          if (p < 0.16) {
+            alpha = p / 0.16;
+            scaleX = 0.35 + 0.65 * (p / 0.16);
+          } else if (p > 0.68) {
+            const fade = (1 - p) / 0.32;
+            alpha = Math.max(0, fade);
+            scaleX = 0.25 + 0.75 * alpha;
+          }
+
+          s.el.style.opacity = alpha.toFixed(2);
+          s.el.style.transform = `translate3d(${s.x.toFixed(1)}px, ${s.y.toFixed(1)}px, 0) rotate(${s.angleDeg.toFixed(1)}deg) scaleX(${scaleX.toFixed(2)})`;
+        }
+
+        requestAnimationFrame(animateDynamicSky);
+      }
+
+      function initDynamicSkyElements() {
+        // Beim Start direkt je eine dezente zufällige Wolke & einen Vogel vorbereiten
+        spawnBirdGroup(true);
+        spawnSingleCloud(true);
+        requestAnimationFrame(animateDynamicSky);
+      }
 
       /**
        * SMARTPHONE-NEIGUNGSSENSOR & FEDER-DÄMPFER-KIPP-PHYSIK
@@ -519,6 +1287,34 @@
 
       function formatMl(val) {
         return Number(val || 0).toLocaleString('de-DE');
+      }
+
+      /**
+       * TAGESZEIT-STIMMUNG (AUTOMATISCH NACH GERÄTEUHR ODER DEBUG-SIMULATION)
+       */
+      function getAutoTimeTheme() {
+        const hour = new Date().getHours();
+        if (hour >= 5 && hour < 12) return 'morning';
+        if (hour >= 12 && hour < 17) return 'day';
+        if (hour >= 17 && hour < 21) return 'evening';
+        return 'night';
+      }
+
+      function applyTimeTheme() {
+        const mode = TIME_MODES[simulatedTimeIndex] || 'auto';
+        const activeTheme = mode === 'auto' ? getAutoTimeTheme() : mode;
+
+        document.body.classList.remove('theme-morning', 'theme-day', 'theme-evening', 'theme-night');
+        document.body.classList.add(`theme-${activeTheme}`);
+
+        if (elDebugTimeTheme) {
+          elDebugTimeTheme.textContent = TIME_MODE_LABELS[mode] || 'Zeit: Auto';
+          const isSimulated = mode !== 'auto';
+          elDebugTimeTheme.classList.toggle('bg-violet-600/85', !isSimulated);
+          elDebugTimeTheme.classList.toggle('hover:bg-violet-500', !isSimulated);
+          elDebugTimeTheme.classList.toggle('bg-fuchsia-600', isSimulated);
+          elDebugTimeTheme.classList.toggle('hover:bg-fuchsia-500', isSimulated);
+        }
       }
 
       function loadState() {
@@ -2983,6 +3779,25 @@
         }, 220);
       });
 
+      elDebugTimeTheme.addEventListener('click', function () {
+        simulatedTimeIndex = (simulatedTimeIndex + 1) % TIME_MODES.length;
+        triggerHaptic(10);
+        applyTimeTheme();
+      });
+
+      // Tageszeit automatisch nachführen (alle 60 Sekunden & beim Zurückkehren in die App)
+      setInterval(function () {
+        if (TIME_MODES[simulatedTimeIndex] === 'auto') {
+          applyTimeTheme();
+        }
+      }, 60000);
+
+      document.addEventListener('visibilitychange', function () {
+        if (!document.hidden && TIME_MODES[simulatedTimeIndex] === 'auto') {
+          applyTimeTheme();
+        }
+      });
+
       elDebugReset.addEventListener('click', function () {
         const prevInfo = getVesselForTotal(state.lifetimeTotal);
         isMilestoneOpen = false;
@@ -2999,8 +3814,11 @@
         updateUI({ vesselChanged: nextInfo.index !== prevInfo.index });
       });
 
-      // App sofort starten & Kipp-Physik aktivieren
+      // App sofort starten, Nachthimmel-Sterne & Kipp-Physik aktivieren
+      initNightStars();
+      initDynamicSkyElements();
       loadState();
+      applyTimeTheme();
       updateUI();
       initTiltPhysics();
     })();
