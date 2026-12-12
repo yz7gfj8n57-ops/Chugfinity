@@ -9,7 +9,7 @@
   <!-- Inter Schriftart -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;700;800;900&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Inter:wght@500;700;800;900&display=swap" rel="stylesheet" />
 
   <style>
     /* Basis-Einstellungen: Kein Zoomen bei schnellem Tippen, kein Markieren, kein Scrollen */
@@ -402,6 +402,120 @@
       will-change: transform, opacity;
       pointer-events: none;
     }
+
+    /* ============================================================
+       MENÜBILDSCHIRM (START-OVERLAY MIT VOLLFLÄCHIGEM WASSER)
+       ============================================================ */
+    #menu-screen {
+      background-color: #ffffff;
+      transition: opacity 0.42s ease, visibility 0.42s ease, background-color 0.6s ease;
+    }
+
+    body.theme-evening #menu-screen,
+    body.theme-night #menu-screen {
+      background-color: #000000;
+    }
+
+    #menu-screen.is-hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    #menu-water-tilt {
+      position: absolute;
+      left: -40%;
+      top: 15%;
+      width: 180%;
+      height: 135%;
+      transform-origin: 50% 16px;
+      will-change: transform;
+      pointer-events: none;
+    }
+
+    /* Breitere, ruhigere Wellen-Animationen exklusiv für die Menüseite */
+    @keyframes menuWaveScrollLeft {
+      0% { transform: translateX(0); }
+      100% { transform: translateX(-360px); }
+    }
+
+    @keyframes menuWaveScrollRight {
+      0% { transform: translateX(-360px); }
+      100% { transform: translateX(0); }
+    }
+
+    .menu-wave-front {
+      animation: menuWaveScrollLeft 3.8s linear infinite;
+    }
+
+    .menu-wave-back {
+      animation: menuWaveScrollRight 5.8s linear infinite;
+    }
+
+    /* Chugfinity-Titel-Animationen (nur auf der Start-/Menüseite sichtbar) */
+    @keyframes chugWaterWave {
+      0% { transform: translateX(0); }
+      100% { transform: translateX(-140px); }
+    }
+
+    .chug-wave-front {
+      animation: chugWaterWave 2.8s linear infinite;
+    }
+
+    .chug-wave-back {
+      animation: chugWaterWave 4.4s linear infinite reverse;
+    }
+
+    @keyframes titleBubbleRise {
+      0% { transform: translateY(8px) scale(0.7); opacity: 0; }
+      25% { opacity: 0.9; }
+      80% { opacity: 0.7; }
+      100% { transform: translateY(-28px) scale(1.15); opacity: 0; }
+    }
+
+    .title-bubble-a { animation: titleBubbleRise 2.2s ease-in infinite; }
+    .title-bubble-b { animation: titleBubbleRise 2.7s ease-in 0.7s infinite; }
+    .title-bubble-c { animation: titleBubbleRise 1.9s ease-in 1.3s infinite; }
+
+    @keyframes splashPopPulse {
+      0%, 100% { transform: scale(1) translateY(0); }
+      50% { transform: scale(1.16) translateY(-3px); }
+    }
+
+    .splash-pop-1 {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: splashPopPulse 2.1s ease-in-out infinite;
+    }
+
+    .splash-pop-2 {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: splashPopPulse 2.6s ease-in-out 0.8s infinite;
+    }
+
+    .splash-title-shadow {
+      filter: drop-shadow(0 6px 0 rgba(15, 23, 42, 0.2));
+    }
+
+    body.theme-evening .splash-title-shadow,
+    body.theme-night .splash-title-shadow {
+      filter: drop-shadow(0 6px 14px rgba(56, 189, 248, 0.3));
+    }
+
+    /* Haptischer 3D-START-Knopf (kontrastreich über dem Wasser) */
+    .menu-start-btn {
+      box-shadow: 0 10px 0 #075985, 0 18px 32px rgba(2, 132, 199, 0.45);
+      transition: transform 0.08s cubic-bezier(0.4, 0, 0.2, 1),
+                  box-shadow 0.08s cubic-bezier(0.4, 0, 0.2, 1),
+                  background-color 0.2s ease;
+    }
+
+    .menu-start-btn:active,
+    .menu-start-btn.is-pressed {
+      transform: translateY(7px);
+      box-shadow: 0 3px 0 #075985, 0 6px 12px rgba(2, 132, 199, 0.32);
+    }
   </style>
 </head>
 <body class="theme-day text-slate-800 h-[100dvh] w-full overflow-hidden flex flex-col items-center relative">
@@ -568,6 +682,130 @@
   <!-- VOLLBILD-KONFETTI-CANVAS (über allen Elementen, blockiert keine Klicks) -->
   <canvas id="confetti-canvas" class="fixed inset-0 w-full h-full pointer-events-none z-[60] hidden"></canvas>
 
+  <!-- MENÜBILDSCHIRM (öffnet sich zuerst, vollflächiges neigungsreaktives Wasser bis ~85 %) -->
+  <div
+    id="menu-screen"
+    role="region"
+    aria-label="Startmenü"
+    class="fixed inset-0 z-40 flex items-center justify-center overflow-hidden"
+  >
+    <!-- Vollflächiges Wasser (ca. 85 % von unten, bewegt sich bei Neigung exakt wie in den Gefäßen) -->
+    <div id="menu-water-tilt" aria-hidden="true">
+      <svg viewBox="0 0 640 900" preserveAspectRatio="xMidYMin slice" class="w-full h-full block">
+        <defs>
+          <linearGradient id="menuWaterFrontGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#38bdf8" stop-opacity="1" />
+            <stop offset="50%" stop-color="#0ea5e9" stop-opacity="1" />
+            <stop offset="100%" stop-color="#0284c7" stop-opacity="1" />
+          </linearGradient>
+          <linearGradient id="menuWaterBackGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#7dd3fc" stop-opacity="0.72" />
+            <stop offset="100%" stop-color="#0284c7" stop-opacity="0.82" />
+          </linearGradient>
+        </defs>
+        <path class="menu-wave-back" fill="url(#menuWaterBackGrad)"
+          d="M-360 14 Q-270 -6 -180 14 T0 14 T180 14 T360 14 T540 14 T720 14 T900 14 T1080 14 L1080 1200 L-360 1200 Z" />
+        <path class="menu-wave-front" fill="url(#menuWaterFrontGrad)"
+          d="M-360 18 Q-270 38 -180 18 T0 18 T180 18 T360 18 T540 18 T720 18 T900 18 T1080 18 L1080 1200 L-360 1200 Z" />
+        <circle class="bubble-1" cx="210" cy="240" r="4.2" fill="#e0f2fe" />
+        <circle class="bubble-2" cx="320" cy="310" r="3.4" fill="#ffffff" />
+        <circle class="bubble-3" cx="425" cy="220" r="3.8" fill="#e0f2fe" />
+        <circle class="bubble-4" cx="275" cy="390" r="2.8" fill="#ffffff" />
+        <circle class="bubble-2" cx="385" cy="430" r="3.2" fill="#e0f2fe" />
+        <circle class="bubble-1" cx="455" cy="360" r="2.6" fill="#ffffff" />
+      </svg>
+    </div>
+
+    <!-- Zentrierter Menü-Container (Platz für bis zu 3 gleich große Knöpfe untereinander) -->
+    <div id="menu-buttons" class="relative z-10 flex flex-col items-center justify-start gap-5 min-h-[208px]">
+      <!-- Haptischer 3D-START-Knopf -->
+      <button
+        id="menu-start-btn"
+        type="button"
+        aria-label="Wassertracker starten"
+        class="menu-start-btn w-48 h-14 rounded-2xl bg-gradient-to-b from-white to-sky-50 hover:from-white hover:to-sky-100 text-slate-900 border-4 border-slate-800 flex items-center justify-center cursor-pointer focus:outline-none"
+      >
+        <span class="text-xl font-black tracking-wider leading-none">START</span>
+      </button>
+    </div>
+
+    <!-- Chugfinity-Überschrift oberhalb des Wassers (nur auf der Start-/Menüseite) -->
+    <div class="absolute inset-x-0 top-0 h-[15%] z-20 flex items-center justify-center px-4 pointer-events-none">
+      <div class="w-full max-w-[300px] sm:max-w-[332px] -rotate-2">
+        <svg viewBox="0 0 320 82" class="w-full h-auto overflow-visible splash-title-shadow" role="img" aria-label="Chugfinity">
+          <defs>
+            <linearGradient id="menuTitleWaterFrontGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#38bdf8" stop-opacity="1" />
+              <stop offset="50%" stop-color="#0ea5e9" stop-opacity="1" />
+              <stop offset="100%" stop-color="#0284c7" stop-opacity="1" />
+            </linearGradient>
+
+            <linearGradient id="menuTitleWaterBackGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#7dd3fc" stop-opacity="0.78" />
+              <stop offset="100%" stop-color="#0284c7" stop-opacity="0.86" />
+            </linearGradient>
+
+            <clipPath id="menu-title-chug-clip">
+              <rect x="0" y="0" width="155" height="82" />
+            </clipPath>
+          </defs>
+
+          <!-- Symmetrisch nah am Schriftzug platzierte Blasen links -->
+          <g class="splash-pop-1">
+            <circle cx="33" cy="20" r="7.5" fill="#7dd3fc" stroke="#1e293b" stroke-width="2.3" />
+            <circle cx="30.5" cy="17.5" r="2.2" fill="#ffffff" opacity="0.9" />
+          </g>
+          <g class="splash-pop-2">
+            <circle cx="21" cy="36" r="4.8" fill="#38bdf8" stroke="#1e293b" stroke-width="2" />
+            <circle cx="19.5" cy="34.5" r="1.4" fill="#ffffff" opacity="0.85" />
+          </g>
+          <circle cx="44" cy="10" r="3.4" fill="#e0f2fe" stroke="#1e293b" stroke-width="1.8" />
+
+          <!-- Symmetrisch nah am Schriftzug platzierte Blasen rechts -->
+          <g class="splash-pop-2">
+            <circle cx="287" cy="20" r="7.5" fill="#7dd3fc" stroke="#1e293b" stroke-width="2.3" />
+            <circle cx="284.5" cy="17.5" r="2.2" fill="#ffffff" opacity="0.9" />
+          </g>
+          <g class="splash-pop-1">
+            <circle cx="299" cy="36" r="4.8" fill="#38bdf8" stroke="#1e293b" stroke-width="2" />
+            <circle cx="297.5" cy="34.5" r="1.4" fill="#ffffff" opacity="0.85" />
+          </g>
+          <circle cx="276" cy="10" r="3.4" fill="#ffffff" stroke="#1e293b" stroke-width="1.8" />
+
+          <!-- Saubere, mittige Gesamt-Kontur (paint-order verhindert überschneidende Linien im "g") -->
+          <text x="160" y="54" text-anchor="middle" font-family="Fredoka, Inter, sans-serif" font-weight="700" font-size="45" letter-spacing="0.8"
+            fill="#e0f2fe" stroke="#1e293b" stroke-width="7.5" stroke-linejoin="round" stroke-linecap="round" paint-order="stroke fill">
+            Chug<tspan fill="#ffffff">finity</tspan>
+          </text>
+
+          <!-- Animierte Wasserwellen & Blasen exklusiv in "Chug" -->
+          <g clip-path="url(#menu-title-chug-clip)">
+            <clipPath id="menu-title-text-clip">
+              <text x="160" y="54" text-anchor="middle" font-family="Fredoka, Inter, sans-serif" font-weight="700" font-size="45" letter-spacing="0.8">
+                Chugfinity
+              </text>
+            </clipPath>
+            <g clip-path="url(#menu-title-text-clip)">
+              <path class="chug-wave-back" fill="url(#menuTitleWaterBackGrad)"
+                d="M-140 31 Q-105 25 -70 31 T0 31 T70 31 T140 31 T210 31 T280 31 L280 95 L-140 95 Z" />
+              <path class="chug-wave-front" fill="url(#menuTitleWaterFrontGrad)"
+                d="M-140 34 Q-105 40 -70 34 T0 34 T70 34 T140 34 T210 34 T280 34 L280 95 L-140 95 Z" />
+              <circle class="title-bubble-a" cx="68" cy="48" r="3.4" fill="#e0f2fe" />
+              <circle class="title-bubble-b" cx="98" cy="52" r="2.8" fill="#ffffff" />
+              <circle class="title-bubble-c" cx="128" cy="46" r="3.1" fill="#e0f2fe" />
+            </g>
+          </g>
+
+          <!-- "finity" zusätzlich sauber darüberlegen, damit das "f" garantiert einfarbig weiß bleibt -->
+          <text x="160" y="54" text-anchor="middle" font-family="Fredoka, Inter, sans-serif" font-weight="700" font-size="45" letter-spacing="0.8"
+            fill="none" stroke="none">
+            <tspan fill="transparent">Chug</tspan><tspan fill="#ffffff">finity</tspan>
+          </text>
+        </svg>
+      </div>
+    </div>
+  </div>
+
   <!-- 10.000-ML-MEILENSTEIN-POP-UP (mittig über der App) -->
   <div
     id="milestone-modal"
@@ -640,6 +878,11 @@
       const elMilestoneModal = document.getElementById('milestone-modal');
       const elMilestoneCoolBtn = document.getElementById('milestone-cool-btn');
       const elConfettiCanvas = document.getElementById('confetti-canvas');
+
+      // Menübildschirm-Elemente
+      const elMenuScreen = document.getElementById('menu-screen');
+      const elMenuStartBtn = document.getElementById('menu-start-btn');
+      const elMenuWaterTilt = document.getElementById('menu-water-tilt');
 
       // Zustand
       let state = {
@@ -1263,6 +1506,10 @@
         const waterTiltEl = document.getElementById('water-tilt');
         if (waterTiltEl) {
           waterTiltEl.setAttribute('transform', `rotate(${currentTiltDeg.toFixed(2)}, 120, 6)`);
+        }
+
+        if (elMenuWaterTilt && elMenuScreen && !elMenuScreen.classList.contains('hidden')) {
+          elMenuWaterTilt.style.transform = `rotate(${currentTiltDeg.toFixed(2)}deg)`;
         }
 
         requestAnimationFrame(animateTiltLoop);
@@ -2335,9 +2582,9 @@
 
               <!-- Wasser-Farbverläufe -->
               <linearGradient id="waterFrontGrad" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.92" />
-                <stop offset="50%" stop-color="#0ea5e9" stop-opacity="0.95" />
-                <stop offset="100%" stop-color="#0284c7" stop-opacity="0.98" />
+                <stop offset="0%" stop-color="#38bdf8" stop-opacity="1" />
+                <stop offset="50%" stop-color="#0ea5e9" stop-opacity="1" />
+                <stop offset="100%" stop-color="#0284c7" stop-opacity="1" />
               </linearGradient>
 
               <linearGradient id="waterBackGrad" x1="0" y1="0" x2="0" y2="1">
@@ -3732,6 +3979,23 @@
       /**
        * EVENT-LISTENER
        */
+      if (elMenuStartBtn && elMenuScreen) {
+        elMenuStartBtn.addEventListener('click', function () {
+          requestIosTiltPermission();
+          ensureAudioContext();
+          playWaterGlugSound(0.45);
+          triggerHaptic(18);
+          elMenuStartBtn.classList.add('is-pressed');
+          setTimeout(function () {
+            elMenuStartBtn.classList.remove('is-pressed');
+            elMenuScreen.classList.add('is-hidden');
+            setTimeout(function () {
+              elMenuScreen.classList.add('hidden');
+            }, 430);
+          }, 120);
+        });
+      }
+
       elMilestoneCoolBtn.addEventListener('click', function () {
         closeBucketMilestoneModal();
       });
