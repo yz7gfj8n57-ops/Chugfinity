@@ -86,7 +86,7 @@
 
     /* 3D-Druckknopf-Optik mit deutlicher Eindrück-Animation */
     .cartoon-btn {
-      box-shadow: 0 9px 0 #0369a1, 0 14px 24px rgba(14, 165, 233, 0.38);
+      box-shadow: 0 9px 0 var(--flavor-btn-shadow, #0369a1), 0 14px 24px rgba(14, 165, 233, 0.38);
       transition: transform 0.08s cubic-bezier(0.4, 0, 0.2, 1),
                   box-shadow 0.08s cubic-bezier(0.4, 0, 0.2, 1),
                   background-color 0.2s ease;
@@ -95,7 +95,7 @@
     .cartoon-btn:active:not(:disabled),
     .cartoon-btn.is-pressed:not(:disabled) {
       transform: translateY(7px);
-      box-shadow: 0 2px 0 #0369a1, 0 4px 8px rgba(14, 165, 233, 0.25);
+      box-shadow: 0 2px 0 var(--flavor-btn-shadow, #0369a1), 0 4px 8px rgba(14, 165, 233, 0.25);
     }
 
     .cartoon-btn:disabled {
@@ -505,7 +505,7 @@
 
     /* Haptischer 3D-START-Knopf (kontrastreich über dem Wasser) */
     .menu-start-btn {
-      box-shadow: 0 10px 0 #075985, 0 18px 32px rgba(2, 132, 199, 0.45);
+      box-shadow: 0 10px 0 var(--flavor-menu-shadow, #075985), 0 18px 32px rgba(2, 132, 199, 0.45);
       transition: transform 0.08s cubic-bezier(0.4, 0, 0.2, 1),
                   box-shadow 0.08s cubic-bezier(0.4, 0, 0.2, 1),
                   background-color 0.2s ease;
@@ -514,7 +514,48 @@
     .menu-start-btn:active,
     .menu-start-btn.is-pressed {
       transform: translateY(7px);
-      box-shadow: 0 3px 0 #075985, 0 6px 12px rgba(2, 132, 199, 0.32);
+      box-shadow: 0 3px 0 var(--flavor-menu-shadow, #075985), 0 6px 12px rgba(2, 132, 199, 0.32);
+    }
+
+    /* Dynamische Farb-Akzente für alle Knöpfe passend zum gewählten Geschmack */
+    body[data-flavor="water"] {
+      --flavor-btn-shadow: #0369a1;
+      --flavor-menu-shadow: #075985;
+    }
+    body[data-flavor="beer"] {
+      --flavor-btn-shadow: #92400e;
+      --flavor-menu-shadow: #92400e;
+    }
+    body[data-flavor="cola"] {
+      --flavor-btn-shadow: #1c0d07;
+      --flavor-menu-shadow: #29120a;
+    }
+    body[data-flavor="orange"] {
+      --flavor-btn-shadow: #9a3412;
+      --flavor-menu-shadow: #c2410c;
+    }
+
+    body[data-flavor="beer"] #add-btn:not(:disabled),
+    body[data-flavor="beer"] #milestone-cool-btn {
+      background: linear-gradient(to bottom, #fbbf24, #f59e0b);
+    }
+    body[data-flavor="cola"] #add-btn:not(:disabled),
+    body[data-flavor="cola"] #milestone-cool-btn {
+      background: linear-gradient(to bottom, #7c2d12, #3f1d0d);
+    }
+    body[data-flavor="orange"] #add-btn:not(:disabled),
+    body[data-flavor="orange"] #milestone-cool-btn {
+      background: linear-gradient(to bottom, #fb923c, #f97316);
+    }
+
+    body[data-flavor="beer"] .menu-start-btn {
+      background: linear-gradient(to bottom, #fefce8, #fef3c7);
+    }
+    body[data-flavor="cola"] .menu-start-btn {
+      background: linear-gradient(to bottom, #fafaf9, #e7e5e4);
+    }
+    body[data-flavor="orange"] .menu-start-btn {
+      background: linear-gradient(to bottom, #fff7ed, #ffedd5);
     }
 
     /* Geschmack-Auswahl-Fenster (gleicher Hintergrund wie Menüseite) */
@@ -619,6 +660,32 @@
     .cola-fizz-2 { animation: colaFizzRise 2.7s linear 0.35s infinite; }
     .cola-fizz-3 { animation: colaFizzRise 1.8s linear 0.8s infinite; }
     .cola-fizz-4 { animation: colaFizzRise 2.4s linear 1.25s infinite; }
+
+    /* ============================================================
+       AQUARIUM: ABGESTORBENE PFLANZEN & REGUNGSLOSE FISCHE BEI NICHT-WASSER
+       ============================================================ */
+    body:not([data-flavor="water"]) #aquarium-deco-layer .aq-plant {
+      animation: none !important;
+      filter: grayscale(0.88) sepia(0.95) hue-rotate(-38deg) brightness(0.46) contrast(1.08) saturate(0.55);
+      opacity: 0.78;
+    }
+
+    body:not([data-flavor="water"]) #aquarium-deco-layer .aq-plant[data-sway="a"] {
+      transform: rotate(-30deg) scaleY(0.66) skewX(-8deg);
+    }
+
+    body:not([data-flavor="water"]) #aquarium-deco-layer .aq-plant[data-sway="b"] {
+      transform: rotate(28deg) scaleY(0.64) skewX(8deg);
+    }
+
+    body:not([data-flavor="water"]) #aquarium-fish-layer .fish-tail {
+      animation: none !important;
+    }
+
+    body:not([data-flavor="water"]) #aquarium-fish-layer > g {
+      cursor: default !important;
+      filter: grayscale(0.55) saturate(0.55) brightness(0.92);
+    }
   </style>
 </head>
 <body class="theme-day text-slate-800 h-[100dvh] w-full overflow-hidden flex flex-col items-center relative">
@@ -820,6 +887,9 @@
             <stop offset="0%" stop-color="#7dd3fc" stop-opacity="0.72" />
             <stop offset="100%" stop-color="#0284c7" stop-opacity="0.82" />
           </linearGradient>
+          <clipPath id="menu-cola-surface-clip">
+            <rect x="-720" y="38" width="2160" height="1562" />
+          </clipPath>
         </defs>
         <path class="menu-wave-back" fill="url(#menuWaterBackGrad)"
           d="M-720 14 Q-630 -6 -540 14 T-360 14 T-180 14 T0 14 T180 14 T360 14 T540 14 T720 14 T900 14 T1080 14 T1260 14 T1440 14 L1440 1600 L-720 1600 Z" />
@@ -841,8 +911,8 @@
           <circle class="bubble-1" cx="455" cy="360" r="2.6" fill="#ffffff" />
         </g>
 
-        <!-- Viele strikt senkrecht nach oben blubbernde Sprudel-Bläschen (nur bei Cola, weißlich-klar) -->
-        <g class="flavor-only-cola" fill="#f8fafc" fill-opacity="0.78">
+        <!-- Viele strikt senkrecht nach oben blubbernde Sprudel-Bläschen (nur bei Cola, weißlich-klar, strikt im Getränk) -->
+        <g class="flavor-only-cola" clip-path="url(#menu-cola-surface-clip)" fill="#f8fafc" fill-opacity="0.78">
           <circle class="cola-fizz-1" cx="140" cy="390" r="2.0" />
           <circle class="cola-fizz-2" cx="165" cy="460" r="1.6" />
           <circle class="cola-fizz-3" cx="190" cy="340" r="2.2" />
@@ -913,25 +983,25 @@
 
           <!-- Symmetrisch nah am Schriftzug platzierte Blasen links -->
           <g class="splash-pop-1">
-            <circle cx="33" cy="20" r="7.5" fill="#7dd3fc" stroke="#1e293b" stroke-width="2.3" />
+            <circle class="title-side-bubble-a" cx="33" cy="20" r="7.5" fill="#7dd3fc" stroke="#1e293b" stroke-width="2.3" />
             <circle cx="30.5" cy="17.5" r="2.2" fill="#ffffff" opacity="0.9" />
           </g>
           <g class="splash-pop-2">
-            <circle cx="21" cy="36" r="4.8" fill="#38bdf8" stroke="#1e293b" stroke-width="2" />
+            <circle class="title-side-bubble-b" cx="21" cy="36" r="4.8" fill="#38bdf8" stroke="#1e293b" stroke-width="2" />
             <circle cx="19.5" cy="34.5" r="1.4" fill="#ffffff" opacity="0.85" />
           </g>
-          <circle cx="44" cy="10" r="3.4" fill="#e0f2fe" stroke="#1e293b" stroke-width="1.8" />
+          <circle class="title-side-bubble-c" cx="44" cy="10" r="3.4" fill="#e0f2fe" stroke="#1e293b" stroke-width="1.8" />
 
           <!-- Symmetrisch nah am Schriftzug platzierte Blasen rechts -->
           <g class="splash-pop-2">
-            <circle cx="287" cy="20" r="7.5" fill="#7dd3fc" stroke="#1e293b" stroke-width="2.3" />
+            <circle class="title-side-bubble-a" cx="287" cy="20" r="7.5" fill="#7dd3fc" stroke="#1e293b" stroke-width="2.3" />
             <circle cx="284.5" cy="17.5" r="2.2" fill="#ffffff" opacity="0.9" />
           </g>
           <g class="splash-pop-1">
-            <circle cx="299" cy="36" r="4.8" fill="#38bdf8" stroke="#1e293b" stroke-width="2" />
+            <circle class="title-side-bubble-b" cx="299" cy="36" r="4.8" fill="#38bdf8" stroke="#1e293b" stroke-width="2" />
             <circle cx="297.5" cy="34.5" r="1.4" fill="#ffffff" opacity="0.85" />
           </g>
-          <circle cx="276" cy="10" r="3.4" fill="#ffffff" stroke="#1e293b" stroke-width="1.8" />
+          <circle class="title-side-bubble-c" cx="276" cy="10" r="3.4" fill="#ffffff" stroke="#1e293b" stroke-width="1.8" />
 
           <!-- Saubere, mittige Gesamt-Kontur (paint-order verhindert überschneidende Linien im "g") -->
           <text x="160" y="54" text-anchor="middle" font-family="Fredoka, Inter, sans-serif" font-weight="700" font-size="45" letter-spacing="0.8"
@@ -1211,9 +1281,38 @@
         setGradientColors('menuWaterFrontGrad', palette.front);
         setGradientColors('menuWaterBackGrad', palette.back);
 
+        // Chugfinity-Titel ("Chug"-Flüssigkeit) umfärben
+        setGradientColors('menuTitleWaterFrontGrad', palette.front);
+        setGradientColors('menuTitleWaterBackGrad', palette.back);
+
         // Gefäß-Wasser umfärben
         setGradientColors('waterFrontGrad', palette.front);
         setGradientColors('waterBackGrad', palette.back);
+
+        // Bläschen neben dem "Chugfinity"-Titel umfärben
+        document.querySelectorAll('.title-side-bubble-a').forEach(function (el) {
+          el.setAttribute('fill', palette.back[0]);
+        });
+        document.querySelectorAll('.title-side-bubble-b').forEach(function (el) {
+          el.setAttribute('fill', palette.front[0]);
+        });
+        document.querySelectorAll('.title-side-bubble-c').forEach(function (el) {
+          el.setAttribute('fill', palette.bubbleA);
+        });
+
+        // Wasserkranz & Wasser-Saum um die Quietscheente in der Badewanne umfärben
+        document.querySelectorAll('.duck-ripple-shadow').forEach(function (el) {
+          el.setAttribute('fill', palette.front[2]);
+        });
+        document.querySelectorAll('.duck-ripple-line, .duck-lap-line').forEach(function (el) {
+          el.setAttribute('stroke', palette.bubbleA);
+        });
+        document.querySelectorAll('.duck-lap-fill').forEach(function (el) {
+          el.setAttribute('fill', palette.front[0]);
+        });
+        document.querySelectorAll('.duck-lap-highlight').forEach(function (el) {
+          el.setAttribute('stroke', palette.bubbleB);
+        });
 
         // Aktives Glas im 2x2-Raster ausgrauen
         elFlavorCards.forEach(function (card) {
@@ -2312,6 +2411,64 @@
         }
       }
 
+      // Kleines, sanftes "Platsch"-Geräusch, wenn der Wasserball zurück auf die Wasseroberfläche fällt
+      function playBallSplashSound(intensity) {
+        const ctx = ensureAudioContext();
+        if (!ctx) return;
+
+        try {
+          const now = ctx.currentTime;
+          const strength = Math.max(0.25, Math.min(1, intensity || 0.7));
+
+          // 1. Kurzes, weiches Spritz-Rauschen
+          const dur = 0.14;
+          const len = Math.floor(ctx.sampleRate * dur);
+          const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+          const data = buf.getChannelData(0);
+          for (let i = 0; i < len; i++) {
+            data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (len * 0.28));
+          }
+
+          const src = ctx.createBufferSource();
+          src.buffer = buf;
+
+          const filter = ctx.createBiquadFilter();
+          filter.type = 'bandpass';
+          filter.frequency.setValueAtTime(950, now);
+          filter.frequency.exponentialRampToValueAtTime(420, now + dur);
+          filter.Q.value = 1.4;
+
+          const gain = ctx.createGain();
+          gain.gain.setValueAtTime(0.001, now);
+          gain.gain.linearRampToValueAtTime(0.26 * strength, now + 0.012);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+
+          src.connect(filter);
+          filter.connect(gain);
+          gain.connect(ctx.destination);
+          src.start(now);
+          src.stop(now + dur + 0.01);
+
+          // 2. Kleiner "Plop"-Wassertropfen-Ton
+          const osc = ctx.createOscillator();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(220, now);
+          osc.frequency.exponentialRampToValueAtTime(490, now + 0.065);
+
+          const oscGain = ctx.createGain();
+          oscGain.gain.setValueAtTime(0.001, now);
+          oscGain.gain.linearRampToValueAtTime(0.18 * strength, now + 0.01);
+          oscGain.gain.exponentialRampToValueAtTime(0.001, now + 0.075);
+
+          osc.connect(oscGain);
+          oscGain.connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.08);
+        } catch (err) {
+          // Ignorieren
+        }
+      }
+
       /**
        * SVG-DEFINITIONEN FÜR ALLE 9 GEFÄSSE
        */
@@ -2925,6 +3082,9 @@
                 <stop offset="0%" stop-color="#7dd3fc" stop-opacity="0.72" />
                 <stop offset="100%" stop-color="#0284c7" stop-opacity="0.82" />
               </linearGradient>
+              <clipPath id="vessel-cola-surface-clip">
+                <rect x="-240" y="14" width="960" height="346" />
+              </clipPath>
 
               <!-- Glas- & Kunststoff-Verläufe -->
               <linearGradient id="glassBodyGrad" x1="0" y1="0" x2="1" y2="0">
@@ -3138,8 +3298,8 @@
                       <circle class="bubble-4" cx="110" cy="128" r="2.0" fill="#ffffff" />
                     </g>
 
-                    <!-- Viele strikt senkrecht nach oben blubbernde Sprudel-Bläschen (nur bei Cola, weißlich-klar) -->
-                    <g class="flavor-only-cola" fill="#f8fafc" fill-opacity="0.78">
+                    <!-- Viele strikt senkrecht nach oben blubbernde Sprudel-Bläschen (nur bei Cola, weißlich-klar, strikt im Getränk) -->
+                    <g class="flavor-only-cola" clip-path="url(#vessel-cola-surface-clip)" fill="#f8fafc" fill-opacity="0.78">
                       <circle class="cola-fizz-1" cx="76" cy="145" r="1.7" />
                       <circle class="cola-fizz-2" cx="84" cy="175" r="1.5" />
                       <circle class="cola-fizz-3" cx="92" cy="130" r="1.9" />
@@ -3186,6 +3346,7 @@
           initPoolBall(surfaceY, fillRatio);
         } else if (vessel.id === 'badewanne') {
           initBathDuck(surfaceY, fillRatio);
+          applyFlavor();
         }
       }
 
@@ -3393,8 +3554,8 @@
         const backRipple = document.createElementNS(svgNS, 'g');
         backRipple.setAttribute('pointer-events', 'none');
         backRipple.innerHTML = `
-          <ellipse cx="0" cy="1.8" rx="18.5" ry="3.2" fill="#0284c7" opacity="0.22" />
-          <path d="M-19 1.6 Q-9 -0.8 0 1.4 T19 1.6" fill="none" stroke="#e0f2fe" stroke-width="1.2" stroke-linecap="round" opacity="0.7" />
+          <ellipse class="duck-ripple-shadow" cx="0" cy="1.8" rx="18.5" ry="3.2" fill="#0284c7" opacity="0.22" />
+          <path class="duck-ripple-line" d="M-19 1.6 Q-9 -0.8 0 1.4 T19 1.6" fill="none" stroke="#e0f2fe" stroke-width="1.2" stroke-linecap="round" opacity="0.7" />
         `;
 
         // 2. Geclippter Bereich: Alles unterhalb der Wasserlinie (y > 3) taucht realistisch ins Wasser ab
@@ -3432,9 +3593,9 @@
         const frontWaterLap = document.createElementNS(svgNS, 'g');
         frontWaterLap.setAttribute('pointer-events', 'none');
         frontWaterLap.innerHTML = `
-          <path d="M-19 2.4 Q-9.5 4.6 0 2.6 T19 2.4 L17 6.8 Q0 8.2 -17 6.8 Z" fill="#38bdf8" fill-opacity="0.46" />
-          <path d="M-17.5 2.4 Q-8.5 4.6 0 2.5 T17.5 2.4" fill="none" stroke="#e0f2fe" stroke-width="1.5" stroke-linecap="round" opacity="0.86" />
-          <path d="M-11 4.6 Q0 5.9 11 4.6" fill="none" stroke="#ffffff" stroke-width="1" stroke-linecap="round" opacity="0.52" />
+          <path class="duck-lap-fill" d="M-19 2.4 Q-9.5 4.6 0 2.6 T19 2.4 L17 6.8 Q0 8.2 -17 6.8 Z" fill="#38bdf8" fill-opacity="0.46" />
+          <path class="duck-lap-line" d="M-17.5 2.4 Q-8.5 4.6 0 2.5 T17.5 2.4" fill="none" stroke="#e0f2fe" stroke-width="1.5" stroke-linecap="round" opacity="0.86" />
+          <path class="duck-lap-highlight" d="M-11 4.6 Q0 5.9 11 4.6" fill="none" stroke="#ffffff" stroke-width="1" stroke-linecap="round" opacity="0.52" />
         `;
 
         // 4. Großzügige, unsichtbare Touch-Fläche für leichtes Antippen
@@ -3572,6 +3733,7 @@
             if (b.hopOffsetY > 0) {
               b.hopOffsetY = 0;
               if (b.hopVy > 65) {
+                playBallSplashSound(Math.min(1, b.hopVy / 210));
                 b.hopVy = -b.hopVy * 0.34;
               } else {
                 b.hopVy = 0;
@@ -3813,6 +3975,7 @@
           // Beim Antippen schwimmt der Fisch kurz schnell weg und beruhigt sich danach wieder
           g.addEventListener('pointerdown', function (e) {
             e.stopPropagation();
+            if (state.flavor !== 'water') return;
             const escapeDir = fishObj.x < 120 ? 1 : -1;
             fishObj.vx = escapeDir * fishObj.baseSpeed * 3.8;
             fishObj.vy = (Math.random() - 0.5) * 58;
@@ -3842,9 +4005,26 @@
         const minX = 48;
         const maxX = 192;
         const bottomLimitY = 219;
+        const isDead = state.flavor !== 'water';
 
         for (let i = 0; i < aquariumFish.length; i++) {
           const f = aquariumFish[i];
+
+          // Bei Bier, Cola oder Orangensaft treiben die Fische mit dem Bauch nach oben direkt unter der Wasseroberfläche
+          if (isDead) {
+            f.dartTimer = 0;
+            f.el.classList.remove('is-darting');
+            const wave = getFrontWaveAt(f.x, timestamp / 1000);
+            const surfaceLimitY = currentAquariumSurfaceY + getTiltedSurfaceDeltaY(f.x) + wave.yOffset * 0.6 + 8.5;
+            const floatingY = Math.min(223, surfaceLimitY);
+            f.el.setAttribute('opacity', '0.92');
+            f.el.setAttribute(
+              'transform',
+              `translate(${f.x.toFixed(1)}, ${floatingY.toFixed(1)}) scale(${f.dir}, -1) rotate(${(currentTiltDeg + wave.slopeAngle * 0.4 + (i % 2 === 0 ? -5 : 4)).toFixed(1)})`
+            );
+            continue;
+          }
+
           const topLimitY = currentAquariumSurfaceY + getTiltedSurfaceDeltaY(f.x) + 12;
           const hasWaterSpace = topLimitY < bottomLimitY - 4;
 
@@ -3935,6 +4115,11 @@
 
         const spreadFactor = Math.min(1.6, Math.max(0.7, vessel.innerHalfWidth / 44));
         const originY = Math.min(vessel.maxY - 2, Math.max(vessel.minY + 4, surfaceY + 4));
+        const splashPalette = FLAVORS[state.flavor] || FLAVORS.water;
+        const splashColorMain = splashPalette.front[0];
+        const splashColorLight = splashPalette.back[0];
+        const splashColorBubble = splashPalette.bubbleA;
+        const splashColorHighlight = splashPalette.bubbleB;
 
         const specs = [];
         if (variant === 0) {
@@ -3946,7 +4131,7 @@
               vx: norm * (78 + Math.random() * 24) * spreadFactor,
               vy: -(115 + (1 - Math.abs(norm)) * 45 + Math.random() * 22),
               r: 2.2 + (1 - Math.abs(norm)) * 1.8,
-              color: i % 2 === 0 ? '#7dd3fc' : '#e0f2fe'
+              color: i % 2 === 0 ? splashColorLight : splashColorBubble
             });
           }
         } else if (variant === 1) {
@@ -3958,7 +4143,7 @@
               vx: dir * (40 + t * 85 + Math.random() * 18) * spreadFactor,
               vy: -(125 + Math.sin(t * Math.PI) * 55 + Math.random() * 20),
               r: 2.0 + (1 - t * 0.4) * 2.1,
-              color: i % 3 === 0 ? '#ffffff' : '#38bdf8'
+              color: i % 3 === 0 ? splashColorHighlight : splashColorMain
             });
           }
         } else if (variant === 2) {
@@ -3970,7 +4155,7 @@
               vx: norm * (isCenter ? 28 : 74) * spreadFactor,
               vy: isCenter ? -(165 + Math.random() * 48) : -(95 + Math.random() * 32),
               r: isCenter ? 2.8 + Math.random() * 1.4 : 1.7 + Math.random() * 1.1,
-              color: isCenter ? '#38bdf8' : '#e0f2fe'
+              color: isCenter ? splashColorMain : splashColorBubble
             });
           }
         } else {
@@ -3981,7 +4166,7 @@
               vx: norm * (95 + Math.random() * 35) * spreadFactor,
               vy: -(95 + Math.random() * 68),
               r: 1.4 + Math.random() * 1.6,
-              color: i % 2 === 0 ? '#bae6fd' : '#ffffff'
+              color: i % 2 === 0 ? splashColorLight : splashColorHighlight
             });
           }
         }
@@ -4374,6 +4559,8 @@
 
       if (elFlavorBackBtn && elFlavorScreen) {
         elFlavorBackBtn.addEventListener('click', function () {
+          ensureAudioContext();
+          playWaterGlugSound(0.45);
           triggerHaptic(14);
           elFlavorBackBtn.classList.add('is-pressed');
           setTimeout(function () {
