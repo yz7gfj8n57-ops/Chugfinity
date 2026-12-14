@@ -145,15 +145,135 @@
       animation-duration: 0.13s;
     }
 
-    /* Pop-In-Animation für das 10.000-ml-Meilenstein-Pop-Up */
-    @keyframes modalPopIn {
-      0% { transform: scale(0.82) translateY(12px); opacity: 0; }
-      70% { transform: scale(1.03) translateY(-2px); opacity: 1; }
+    /* Pop-In-Animationen für den neuen 10.000-ml-Meilenstein (Stern + aufploppender Eimer + schräges Banner) */
+    @keyframes milestoneStarSpin {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+
+    @keyframes milestoneStarPop {
+      0% { transform: scale(0.1) rotate(-35deg); opacity: 0; }
+      58% { transform: scale(1.16) rotate(8deg); opacity: 1; }
+      82% { transform: scale(0.95) rotate(-3deg); opacity: 1; }
+      100% { transform: scale(1) rotate(0deg); opacity: 1; }
+    }
+
+    @keyframes milestoneBucketPop {
+      0% { transform: scale(0.2) translateY(20px); opacity: 0; }
+      52% { transform: scale(1.18) translateY(-6px); opacity: 1; }
+      76% { transform: scale(0.93) translateY(2px); opacity: 1; }
       100% { transform: scale(1) translateY(0); opacity: 1; }
     }
 
-    .animate-modal-pop {
-      animation: modalPopIn 0.34s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+    @keyframes milestoneBannerSlam {
+      0% { transform: rotate(-10deg) scale(0.35) translateY(14px); opacity: 0; }
+      62% { transform: rotate(-2deg) scale(1.08) translateY(-2px); opacity: 1; }
+      84% { transform: rotate(-4deg) scale(0.97) translateY(1px); opacity: 1; }
+      100% { transform: rotate(-3deg) scale(1) translateY(0); opacity: 1; }
+    }
+
+    @keyframes milestoneBtnFadeIn {
+      0% { transform: scale(0.7) translateY(10px); opacity: 0; }
+      100% { transform: scale(1) translateY(0); opacity: 1; }
+    }
+
+    .milestone-star-pop {
+      animation: milestoneStarPop 0.56s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+    }
+
+    .milestone-star-spin {
+      animation: milestoneStarSpin 9s linear infinite;
+      transform-origin: center center;
+    }
+
+    .milestone-bucket-pop {
+      animation: milestoneBucketPop 0.58s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+    }
+
+    .milestone-banner-slam {
+      opacity: 0;
+      animation: milestoneBannerSlam 0.46s cubic-bezier(0.34, 1.56, 0.64, 1) 0.42s forwards;
+    }
+
+    .milestone-btn-pop {
+      opacity: 0;
+      animation: milestoneBtnFadeIn 0.34s cubic-bezier(0.34, 1.56, 0.64, 1) 0.72s forwards;
+    }
+
+    /* ============================================================
+       APP-INTRO (SCHNELLER LADEBILDSCHIRM VOR DEM MENÜ)
+       ============================================================ */
+    #tap-to-start-screen {
+      background-color: #ffffff;
+      color: #0f172a;
+      transition: opacity 0.25s ease, visibility 0.25s ease;
+    }
+
+    body.theme-evening #tap-to-start-screen,
+    body.theme-night #tap-to-start-screen {
+      background-color: #000000;
+      color: #f8fafc;
+    }
+
+    #tap-to-start-screen.is-hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    #intro-screen {
+      background-color: #ffffff;
+      transition: opacity 0.45s ease, visibility 0.45s ease;
+    }
+
+    body.theme-evening #intro-screen,
+    body.theme-night #intro-screen {
+      background-color: #000000;
+    }
+
+    #intro-screen.is-hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    #intro-water-wrap {
+      position: absolute;
+      left: -50%;
+      top: 0;
+      width: 200%;
+      height: 118%;
+      transform: translateY(105%);
+      transition: transform 2s cubic-bezier(0.28, 0.08, 0.25, 1);
+      pointer-events: none;
+      will-change: transform;
+    }
+
+    #intro-water-wrap.is-filled {
+      transform: translateY(-10%);
+    }
+
+    @keyframes introLogoPlunge {
+      0% { transform: scale(4.2) rotate(-8deg); opacity: 0; filter: blur(4px); }
+      45% { opacity: 1; filter: blur(0px); }
+      72% { transform: scale(0.92) rotate(-1deg); opacity: 1; }
+      86% { transform: scale(1.06) rotate(-2.5deg); opacity: 1; }
+      100% { transform: scale(1) rotate(-2deg); opacity: 1; }
+    }
+
+    #intro-logo-wrap.is-plunging {
+      animation: introLogoPlunge 0.48s cubic-bezier(0.22, 1.35, 0.36, 1) forwards;
+    }
+
+    @keyframes introSplashRing {
+      0% { transform: scale(0.35); opacity: 0.9; stroke-width: 14px; }
+      100% { transform: scale(2.8); opacity: 0; stroke-width: 2px; }
+    }
+
+    .intro-splash-ring.is-active {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: introSplashRing 0.55s ease-out forwards;
     }
 
     /* Tageszeit-Stimmungen (Hintergrund & sanfte Übergänge) */
@@ -839,6 +959,73 @@
   <!-- VOLLBILD-KONFETTI-CANVAS (über allen Elementen, blockiert keine Klicks) -->
   <canvas id="confetti-canvas" class="fixed inset-0 w-full h-full pointer-events-none z-[60] hidden"></canvas>
 
+  <!-- SCHLICHTER "TAP TO START"-BILDSCHIRM (entsperrt Audio für das Intro) -->
+  <div
+    id="tap-to-start-screen"
+    role="button"
+    tabindex="0"
+    aria-label="Tippen zum Starten"
+    class="fixed inset-0 z-[58] flex items-center justify-center cursor-pointer select-none"
+  >
+    <span class="text-lg sm:text-xl font-bold tracking-wide animate-pulse opacity-85">
+      Tap to Start
+    </span>
+  </div>
+
+  <!-- SCHNELLES APP-INTRO (füllt sich in 2s mit Wasser, Titel platscht hinein, danach Menü) -->
+  <div
+    id="intro-screen"
+    role="region"
+    aria-label="App-Intro"
+    class="fixed inset-0 z-[55] flex items-center justify-center overflow-hidden"
+  >
+    <!-- Vollflächiges Intro-Wasser (steigt in 2s bis über den oberen Bildschirmrand) -->
+    <div id="intro-water-wrap" aria-hidden="true">
+      <svg viewBox="0 0 640 900" preserveAspectRatio="xMidYMin slice" class="w-full h-full block">
+        <defs>
+          <linearGradient id="introWaterFrontGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#38bdf8" stop-opacity="1" />
+            <stop offset="50%" stop-color="#0ea5e9" stop-opacity="1" />
+            <stop offset="100%" stop-color="#0284c7" stop-opacity="1" />
+          </linearGradient>
+          <linearGradient id="introWaterBackGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#7dd3fc" stop-opacity="0.72" />
+            <stop offset="100%" stop-color="#0284c7" stop-opacity="0.82" />
+          </linearGradient>
+        </defs>
+        <path class="menu-wave-back" fill="url(#introWaterBackGrad)"
+          d="M-720 14 Q-630 -6 -540 14 T-360 14 T-180 14 T0 14 T180 14 T360 14 T540 14 T720 14 T900 14 T1080 14 T1260 14 T1440 14 L1440 1600 L-720 1600 Z" />
+        <g class="menu-wave-front">
+          <path fill="url(#introWaterFrontGrad)"
+            d="M-720 18 Q-630 38 -540 18 T-360 18 T-180 18 T0 18 T180 18 T360 18 T540 18 T720 18 T900 18 T1080 18 T1260 18 T1440 18 L1440 1600 L-720 1600 Z" />
+          <path class="flavor-only-beer" fill="none" stroke="#fefce8" stroke-width="20" stroke-linecap="round" opacity="0.98"
+            d="M-720 18 Q-630 38 -540 18 T-360 18 T-180 18 T0 18 T180 18 T360 18 T540 18 T720 18 T900 18 T1080 18 T1260 18 T1440 18" />
+        </g>
+        <g class="water-default-bubbles">
+          <circle class="bubble-1" cx="210" cy="280" r="4.2" fill="#e0f2fe" />
+          <circle class="bubble-2" cx="320" cy="360" r="3.4" fill="#ffffff" />
+          <circle class="bubble-3" cx="425" cy="240" r="3.8" fill="#e0f2fe" />
+          <circle class="bubble-4" cx="275" cy="480" r="2.8" fill="#ffffff" />
+        </g>
+      </svg>
+    </div>
+
+    <!-- Spritz-Ring beim Aufplatschen des Titels -->
+    <svg viewBox="0 0 240 240" class="absolute w-72 h-72 pointer-events-none z-10 overflow-visible" aria-hidden="true">
+      <circle id="intro-splash-ring" class="intro-splash-ring" cx="120" cy="120" r="38" fill="none" stroke="#e0f2fe" stroke-width="0" opacity="0" />
+    </svg>
+
+    <!-- Chugfinity-Titel, der von hinter der Kamera mittig ins Wasser platscht -->
+    <div id="intro-logo-wrap" class="relative z-20 w-full max-w-[300px] sm:max-w-[332px] px-4 opacity-0 pointer-events-none">
+      <svg viewBox="0 0 320 82" class="w-full h-auto overflow-visible splash-title-shadow" role="img" aria-label="Chugfinity">
+        <text x="160" y="54" text-anchor="middle" font-family="Fredoka, Inter, sans-serif" font-weight="700" font-size="45" letter-spacing="0.8"
+          fill="#ffffff" stroke="#1e293b" stroke-width="7.5" stroke-linejoin="round" stroke-linecap="round" paint-order="stroke fill">
+          <tspan fill="#7dd3fc">Chug</tspan><tspan fill="#ffffff">finity</tspan>
+        </text>
+      </svg>
+    </div>
+  </div>
+
   <!-- MENÜBILDSCHIRM (öffnet sich zuerst, vollflächiges neigungsreaktives Wasser bis ~85 %) -->
   <div
     id="menu-screen"
@@ -1112,26 +1299,60 @@
     </button>
   </div>
 
-  <!-- 10.000-ML-MEILENSTEIN-POP-UP (mittig über der App) -->
+  <!-- 10.000-ML-MEILENSTEIN-POP-UP (aufploppender Eimer + drehender goldener Stern + schräges Banner) -->
   <div
     id="milestone-modal"
     role="dialog"
     aria-modal="true"
     aria-labelledby="milestone-text"
-    class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/55 backdrop-blur-[2px] px-6"
+    class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/70 backdrop-blur-[3px] px-4 overflow-hidden"
   >
-    <div class="flex flex-col items-center max-w-xs w-full animate-modal-pop">
-      <div class="w-full bg-white border-4 border-slate-800 rounded-3xl px-6 py-6 text-center shadow-2xl">
-        <div class="text-4xl mb-2" aria-hidden="true">🎉🪣</div>
-        <p id="milestone-text" class="text-base sm:text-lg font-extrabold text-slate-800 leading-snug">
-          Herzlichen Glückwunsch! Du hast bereits einen ganzen Eimer Wasser gesoffen!
-        </p>
+    <div class="relative flex flex-col items-center justify-center w-full max-w-sm">
+      <!-- Bühne für drehenden Stern + vollen Eimer + schräg davor aufpoppendes Text-Banner -->
+      <div class="relative w-[300px] h-[300px] flex items-center justify-center">
+        <!-- 1. Dauerhaft drehender goldener Starburst-Stern im Hintergrund -->
+        <div class="milestone-star-pop absolute inset-0 flex items-center justify-center pointer-events-none">
+          <svg viewBox="0 0 300 300" class="w-full h-full milestone-star-spin drop-shadow-[0_0_28px_rgba(250,204,21,0.55)]" aria-hidden="true">
+            <defs>
+              <radialGradient id="milestoneStarFill" cx="50%" cy="50%" r="55%">
+                <stop offset="0%" stop-color="#fef9c3" />
+                <stop offset="50%" stop-color="#facc15" />
+                <stop offset="100%" stop-color="#eab308" />
+              </radialGradient>
+            </defs>
+            <polygon
+              points="150,8 179,76 250,42 222,114 292,150 222,186 250,258 179,224 150,292 121,224 50,258 78,186 8,150 78,114 50,42 121,76"
+              fill="url(#milestoneStarFill)"
+              stroke="#92400e"
+              stroke-width="6"
+              stroke-linejoin="round"
+            />
+            <polygon
+              points="150,36 172,88 226,64 204,118 258,150 204,182 226,236 172,212 150,264 128,212 74,236 96,182 42,150 96,118 74,64 128,88"
+              fill="#fef08a"
+              opacity="0.65"
+            />
+          </svg>
+        </div>
+
+        <!-- 2. Hervorgehobener, aufploppender voller Eimer (im aktuellen Geschmack) -->
+        <div id="milestone-bucket-wrap" class="milestone-bucket-pop relative z-10 w-[210px] h-[230px] flex items-center justify-center drop-shadow-[0_14px_20px_rgba(0,0,0,0.45)] pointer-events-none">
+          <!-- Wird beim Öffnen des Pop-Ups mit dem vollen Eimer-SVG befüllt -->
+        </div>
+
+        <!-- 3. Kurz danach leicht schräg VOR dem Eimer & Stern aufpoppendes Text-Banner -->
+        <div class="milestone-banner-slam absolute z-20 inset-x-0 -mx-2 bg-white border-4 border-slate-900 rounded-2xl px-4 py-3.5 text-center shadow-[0_10px_0_rgba(15,23,42,0.92),0_18px_28px_rgba(0,0,0,0.45)]">
+          <p id="milestone-text" class="text-sm sm:text-base font-black text-slate-900 leading-snug tracking-tight">
+            Herzlichen Glückwunsch! Du hast bereits einen ganzen Eimer Wasser gesoffen!
+          </p>
+        </div>
       </div>
-      <!-- Kleiner "Cool"-Knopf direkt unter dem Pop-Up-Fenster -->
+
+      <!-- Kleiner "Cool"-Knopf direkt darunter -->
       <button
         id="milestone-cool-btn"
         type="button"
-        class="mt-3 px-7 py-2.5 rounded-full bg-gradient-to-b from-sky-400 to-sky-500 hover:from-sky-300 hover:to-sky-400 active:translate-y-0.5 text-white text-sm font-black tracking-wide border-[3px] border-slate-800 shadow-lg transition cursor-pointer focus:outline-none"
+        class="milestone-btn-pop mt-2 px-8 py-2.5 rounded-full bg-gradient-to-b from-sky-400 to-sky-500 hover:from-sky-300 hover:to-sky-400 active:translate-y-0.5 text-white text-sm font-black tracking-wide border-[3px] border-slate-800 shadow-[0_6px_0_rgba(15,23,42,0.85)] transition cursor-pointer focus:outline-none"
       >
         Cool
       </button>
@@ -1185,6 +1406,7 @@
 
       // 10.000-ml-Meilenstein-Elemente
       const elMilestoneModal = document.getElementById('milestone-modal');
+      const elMilestoneBucketWrap = document.getElementById('milestone-bucket-wrap');
       const elMilestoneCoolBtn = document.getElementById('milestone-cool-btn');
       const elConfettiCanvas = document.getElementById('confetti-canvas');
 
@@ -1193,6 +1415,13 @@
       const elMenuStartBtn = document.getElementById('menu-start-btn');
       const elMenuFlavorBtn = document.getElementById('menu-flavor-btn');
       const elMenuWaterTilt = document.getElementById('menu-water-tilt');
+
+      // Intro-Elemente
+      const elTapToStartScreen = document.getElementById('tap-to-start-screen');
+      const elIntroScreen = document.getElementById('intro-screen');
+      const elIntroWaterWrap = document.getElementById('intro-water-wrap');
+      const elIntroLogoWrap = document.getElementById('intro-logo-wrap');
+      const elIntroSplashRing = document.getElementById('intro-splash-ring');
 
       // Geschmack-Auswahl-Elemente
       const elFlavorScreen = document.getElementById('flavor-screen');
@@ -1254,6 +1483,10 @@
         // Menü-Wasser umfärben
         setGradientColors('menuWaterFrontGrad', palette.front);
         setGradientColors('menuWaterBackGrad', palette.back);
+
+        // Intro-Wasser umfärben
+        setGradientColors('introWaterFrontGrad', palette.front);
+        setGradientColors('introWaterBackGrad', palette.back);
 
         // Chugfinity-Titel ("Chug"-Flüssigkeit) umfärben
         setGradientColors('menuTitleWaterFrontGrad', palette.front);
@@ -2529,6 +2762,154 @@
         } catch (err) {
           // Ignorieren
         }
+      }
+
+      // Langes Einschenk-/Schlürf-Geräusch (ca. 2 Sekunden) für das App-Intro
+      function playIntroPourSound(durationSec) {
+        const ctx = ensureAudioContext();
+        if (!ctx) return;
+
+        try {
+          const now = ctx.currentTime;
+          const dur = Math.max(0.8, durationSec || 2.0);
+          const len = Math.floor(ctx.sampleRate * dur);
+          const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+          const data = buf.getChannelData(0);
+          for (let i = 0; i < len; i++) {
+            data[i] = Math.random() * 2 - 1;
+          }
+
+          const src = ctx.createBufferSource();
+          src.buffer = buf;
+
+          const filter = ctx.createBiquadFilter();
+          filter.type = 'bandpass';
+          filter.Q.value = 1.9;
+          // Steigende Tonhöhe simuliert ein sich füllendes Gefäß / Schlürfen
+          filter.frequency.setValueAtTime(340, now);
+          filter.frequency.exponentialRampToValueAtTime(1180, now + dur);
+
+          const gain = ctx.createGain();
+          gain.gain.setValueAtTime(0.001, now);
+          gain.gain.linearRampToValueAtTime(0.24, now + 0.14);
+          gain.gain.setValueAtTime(0.22, now + dur - 0.16);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+
+          src.connect(filter);
+          filter.connect(gain);
+          gain.connect(ctx.destination);
+          src.start(now);
+          src.stop(now + dur + 0.02);
+
+          // Dezente Gluck-/Blubber-Impulse während des Füllens
+          const steps = 11;
+          for (let i = 0; i < steps; i++) {
+            const t0 = now + (i / steps) * (dur - 0.12) + Math.random() * 0.04;
+            const osc = ctx.createOscillator();
+            osc.type = 'sine';
+            const f0 = 240 + (i / steps) * 280 + Math.random() * 60;
+            osc.frequency.setValueAtTime(f0, t0);
+            osc.frequency.exponentialRampToValueAtTime(f0 * 1.65, t0 + 0.075);
+
+            const bGain = ctx.createGain();
+            bGain.gain.setValueAtTime(0.0008, t0);
+            bGain.gain.linearRampToValueAtTime(0.085, t0 + 0.02);
+            bGain.gain.exponentialRampToValueAtTime(0.0008, t0 + 0.085);
+
+            osc.connect(bGain);
+            bGain.connect(ctx.destination);
+            osc.start(t0);
+            osc.stop(t0 + 0.09);
+          }
+        } catch (err) {
+          // Audio darf Intro nicht blockieren
+        }
+      }
+
+      // Kräftiges Platsch-Geräusch, wenn das Chugfinity-Logo ins Wasser fällt
+      function playIntroSplashSound() {
+        const ctx = ensureAudioContext();
+        if (!ctx) return;
+
+        try {
+          const now = ctx.currentTime;
+          const dur = 0.42;
+          const len = Math.floor(ctx.sampleRate * dur);
+          const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+          const data = buf.getChannelData(0);
+          for (let i = 0; i < len; i++) {
+            data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (len * 0.22));
+          }
+
+          const src = ctx.createBufferSource();
+          src.buffer = buf;
+
+          const filter = ctx.createBiquadFilter();
+          filter.type = 'bandpass';
+          filter.frequency.setValueAtTime(1400, now);
+          filter.frequency.exponentialRampToValueAtTime(320, now + dur);
+          filter.Q.value = 1.1;
+
+          const gain = ctx.createGain();
+          gain.gain.setValueAtTime(0.001, now);
+          gain.gain.linearRampToValueAtTime(0.45, now + 0.014);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+
+          src.connect(filter);
+          filter.connect(gain);
+          gain.connect(ctx.destination);
+          src.start(now);
+          src.stop(now + dur + 0.02);
+
+          // Tiefer Eintauch-"Plopp"
+          const osc = ctx.createOscillator();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(190, now);
+          osc.frequency.exponentialRampToValueAtTime(68, now + 0.16);
+
+          const oscGain = ctx.createGain();
+          oscGain.gain.setValueAtTime(0.001, now);
+          oscGain.gain.linearRampToValueAtTime(0.38, now + 0.01);
+          oscGain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+
+          osc.connect(oscGain);
+          oscGain.connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.21);
+        } catch (err) {
+          // Ignorieren
+        }
+      }
+
+      // Schnelles App-Intro beim Start abspielen
+      function playAppIntro() {
+        if (!elIntroScreen || !elIntroWaterWrap || !elIntroLogoWrap) return;
+
+        // 1. Sofort Wasser-Füllung (2 Sekunden) und Füll-Geräusch starten
+        requestAnimationFrame(function () {
+          requestAnimationFrame(function () {
+            elIntroWaterWrap.classList.add('is-filled');
+            playIntroPourSound(2.0);
+          });
+        });
+
+        // 2. Nach 2,0 Sekunden platscht das "Chugfinity"-Logo von hinter der Kamera ins Wasser
+        setTimeout(function () {
+          elIntroLogoWrap.classList.add('is-plunging');
+          if (elIntroSplashRing) {
+            elIntroSplashRing.classList.add('is-active');
+          }
+          playIntroSplashSound();
+          triggerHaptic(18);
+        }, 2000);
+
+        // 3. Nach weiteren 0,5 Sekunden (+ Lande-Moment) weich ins Menü wechseln
+        setTimeout(function () {
+          elIntroScreen.classList.add('is-hidden');
+          setTimeout(function () {
+            elIntroScreen.classList.add('hidden');
+          }, 460);
+        }, 2950);
       }
 
       /**
@@ -4524,8 +4905,47 @@
         }
       }
 
+      function renderMilestoneBucketHero() {
+        if (!elMilestoneBucketWrap) return;
+        const parts = getVesselSvgParts('eimer');
+        const palette = FLAVORS[state.flavor] || FLAVORS.water;
+        elMilestoneBucketWrap.innerHTML = `
+          <svg viewBox="0 0 240 270" class="w-full h-full overflow-visible" role="img" aria-label="Voller Eimer">
+            <defs>
+              <clipPath id="milestone-bucket-clip">
+                ${parts.clipPath}
+              </clipPath>
+              <linearGradient id="msWaterFrontGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="${palette.front[0]}" stop-opacity="1" />
+                <stop offset="50%" stop-color="${palette.front[1]}" stop-opacity="1" />
+                <stop offset="100%" stop-color="${palette.front[2]}" stop-opacity="1" />
+              </linearGradient>
+              <linearGradient id="msWaterBackGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="${palette.back[0]}" stop-opacity="0.72" />
+                <stop offset="100%" stop-color="${palette.back[1]}" stop-opacity="0.82" />
+              </linearGradient>
+            </defs>
+            <g pointer-events="none">${parts.backLayer}</g>
+            <g clip-path="url(#milestone-bucket-clip)">
+              <g style="transform: translateY(96px);">
+                <path class="wave-back" fill="url(#msWaterBackGrad)"
+                  d="M-240 4 Q-210 -4 -180 4 T-120 4 T-60 4 T0 4 T60 4 T120 4 T180 4 T240 4 T300 4 T360 4 T420 4 T480 4 T540 4 T600 4 T660 4 T720 4 L720 360 L-240 360 Z" />
+                <g class="wave-front">
+                  <path fill="url(#msWaterFrontGrad)"
+                    d="M-240 6 Q-210 14 -180 6 T-120 6 T-60 6 T0 6 T60 6 T120 6 T180 6 T240 6 T300 6 T360 6 T420 6 T480 6 T540 6 T600 6 T660 6 T720 6 L720 360 L-240 360 Z" />
+                  <path class="flavor-only-beer" fill="none" stroke="#fefce8" stroke-width="10" stroke-linecap="round" opacity="0.98"
+                    d="M-240 6 Q-210 14 -180 6 T-120 6 T-60 6 T0 6 T60 6 T120 6 T180 6 T240 6 T300 6 T360 6 T420 6 T480 6 T540 6 T600 6 T660 6 T720 6" />
+                </g>
+              </g>
+            </g>
+            <g pointer-events="none">${parts.frontLayer}</g>
+          </svg>
+        `;
+      }
+
       function openBucketMilestoneModal() {
         isMilestoneOpen = true;
+        renderMilestoneBucketHero();
         if (elMilestoneModal) {
           elMilestoneModal.classList.remove('hidden');
           elMilestoneModal.classList.add('flex');
@@ -4815,6 +5235,30 @@
       applyTimeTheme();
       updateUI();
       initTiltPhysics();
+
+      if (elTapToStartScreen) {
+        let introStarted = false;
+        function startAfterTap() {
+          if (introStarted) return;
+          introStarted = true;
+          requestIosTiltPermission();
+          ensureAudioContext();
+          elTapToStartScreen.classList.add('is-hidden');
+          setTimeout(function () {
+            elTapToStartScreen.classList.add('hidden');
+          }, 260);
+          playAppIntro();
+        }
+        elTapToStartScreen.addEventListener('click', startAfterTap);
+        elTapToStartScreen.addEventListener('keydown', function (e) {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            startAfterTap();
+          }
+        });
+      } else {
+        playAppIntro();
+      }
     })();
   </script>
 </body>
