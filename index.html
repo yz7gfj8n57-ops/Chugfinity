@@ -161,13 +161,13 @@
       transition: background 0.8s ease, color 0.45s ease;
     }
 
-    /* Morgens (05:00 - 11:59): Frisches, klares Himmelblau mit zarter Morgensonne */
+    /* Morgens (05:00 - 08:59): Rötlicher Sonnenaufgang (wie Abendhimmel) */
     body.theme-morning {
-      background: linear-gradient(180deg, #93c5fd 0%, #dbeafe 44%, #fef9c3 100%);
+      background: linear-gradient(180deg, #7c3aed 0%, #fb7185 38%, #fdba74 74%, #fef08a 100%);
       color: #1e293b;
     }
 
-    /* Tagsüber (12:00 - 16:59): Strahlendes, freundliches Tagesblau */
+    /* Tagsüber (09:00 - 16:59): Strahlendes, freundliches Tagesblau */
     body.theme-day {
       background: linear-gradient(180deg, #7dd3fc 0%, #e0f2fe 52%, #f0f9ff 100%);
       color: #1e293b;
@@ -234,7 +234,8 @@
       pointer-events: none;
     }
 
-    body.theme-morning .sky-scene-morning { opacity: 1; }
+    body.theme-morning .sky-scene-morning,
+    body.theme-evening .sky-scene-morning { opacity: 1; }
     body.theme-day .sky-scene-day { opacity: 1; }
     body.theme-evening .sky-scene-evening { opacity: 1; }
     body.theme-night .sky-scene-night { opacity: 1; }
@@ -249,16 +250,43 @@
       animation: celestialGlow 6.5s ease-in-out infinite;
     }
 
-    /* MORGEN: Angenehm helle Sonne auf mittlerer Höhe */
-    .morning-sun {
+    /* Gemeinsamer Horizont (etwas über dem Boden des Gefäßes) */
+    .sky-horizon-stage {
       position: absolute;
-      right: 10%;
-      top: 34%;
-      width: 82px;
-      height: 82px;
+      left: 0;
+      right: 0;
+      top: 0;
+      height: 58%;
+      overflow: hidden;
+      pointer-events: none;
+    }
+
+    /* Wandernde Sonne (von links nach rechts im Bogen über dem Horizont) */
+    #sky-sun {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 92px;
+      height: 92px;
+      margin-left: -46px;
+      margin-top: -46px;
       border-radius: 9999px;
-      background: radial-gradient(circle, #ffffff 0%, #fef9c3 48%, #fde047 84%, rgba(253, 224, 71, 0) 100%);
-      box-shadow: 0 0 36px 14px rgba(254, 240, 138, 0.72), 0 0 80px 30px rgba(253, 224, 71, 0.32);
+      opacity: 0;
+      transition: opacity 0.6s ease, background 0.8s ease, box-shadow 0.8s ease;
+      pointer-events: none;
+    }
+
+    body.theme-morning #sky-sun,
+    body.theme-evening #sky-sun {
+      opacity: 1;
+      background: radial-gradient(circle at 50% 34%, #fef08a 0%, #fb923c 38%, #f97316 68%, #dc2626 94%, rgba(220, 38, 38, 0) 100%);
+      box-shadow: 0 0 46px 18px rgba(251, 146, 60, 0.72), 0 0 110px 44px rgba(244, 63, 94, 0.42);
+    }
+
+    body.theme-day #sky-sun {
+      opacity: 1;
+      background: radial-gradient(circle, #ffffff 0%, #fef9c3 42%, #fde047 76%, rgba(250, 204, 21, 0) 100%);
+      box-shadow: 0 0 42px 18px rgba(254, 249, 195, 0.88), 0 0 96px 42px rgba(250, 204, 21, 0.34);
     }
 
     /* MORGEN: Dynamische ferne Vögel (Flügelschlag & Gleitflug per JS) */
@@ -270,19 +298,7 @@
       pointer-events: none;
     }
 
-    /* TAG: Herrlich helle Sonne am höchsten Punkt */
-    .day-sun {
-      position: absolute;
-      right: 12%;
-      top: 7%;
-      width: 90px;
-      height: 90px;
-      border-radius: 9999px;
-      background: radial-gradient(circle, #ffffff 0%, #fef9c3 42%, #fde047 76%, rgba(250, 204, 21, 0) 100%);
-      box-shadow: 0 0 42px 18px rgba(254, 249, 195, 0.88), 0 0 96px 42px rgba(250, 204, 21, 0.34);
-    }
-
-    /* TAG: Zufällige einzelne weiße Wolken (per JS erzeugt) */
+    /* TAG & ABEND: Zufällige einzelne weiße Wolken (per JS erzeugt) */
     .sky-cloud-dynamic {
       position: absolute;
       left: 0;
@@ -292,64 +308,15 @@
       pointer-events: none;
     }
 
-    /* ABEND: Untergehende, orange-rötliche Sonne, die am Horizont oberhalb der Gefäße versinkt */
-    .evening-horizon-stage {
-      position: absolute;
-      left: 0;
-      right: 0;
-      top: 0;
-      height: 41%;
-      overflow: hidden;
-    }
-
-    .evening-sun {
-      position: absolute;
-      left: 50%;
-      bottom: -48px;
-      width: 118px;
-      height: 118px;
-      margin-left: -59px;
-      border-radius: 9999px;
-      background: radial-gradient(circle at 50% 34%, #fef08a 0%, #fb923c 38%, #f97316 68%, #dc2626 94%, rgba(220, 38, 38, 0) 100%);
-      box-shadow: 0 0 46px 18px rgba(251, 146, 60, 0.72), 0 0 110px 44px rgba(244, 63, 94, 0.42);
-    }
-
-    .evening-horizon-glow {
-      position: absolute;
-      left: 0;
-      right: 0;
-      bottom: 0;
-      height: 44%;
-      background: radial-gradient(ellipse 75% 80% at 50% 100%, rgba(254, 215, 170, 0.7) 0%, rgba(251, 146, 60, 0.36) 45%, transparent 100%);
-    }
-
-    .evening-horizon-line {
-      position: absolute;
-      left: 0;
-      right: 0;
-      top: 41%;
-      height: 1px;
-      opacity: 0.65;
-      background: linear-gradient(90deg, rgba(251, 146, 60, 0) 6%, rgba(254, 240, 138, 0.45) 35%, rgba(255, 255, 255, 0.62) 50%, rgba(254, 240, 138, 0.45) 65%, rgba(251, 146, 60, 0) 94%);
-      box-shadow: 0 0 6px 1px rgba(251, 146, 60, 0.24);
-    }
-
-    .evening-horizon-haze {
-      position: absolute;
-      left: 0;
-      right: 0;
-      top: 41%;
-      height: 18%;
-      background: linear-gradient(180deg, rgba(251, 146, 60, 0.28) 0%, rgba(253, 186, 116, 0.1) 48%, transparent 100%);
-    }
-
-    /* NACHT: Hochstehender, mystisch weiß leuchtender Mond */
+    /* NACHT: Wandernder, mystisch weiß leuchtender Mond (von links nach rechts im Bogen) */
     .night-moon {
       position: absolute;
-      right: 12%;
-      top: 9%;
+      left: 0;
+      top: 0;
       width: 68px;
       height: 68px;
+      margin-left: -34px;
+      margin-top: -34px;
       border-radius: 9999px;
       background: radial-gradient(circle at 36% 34%, #ffffff 0%, #f8fafc 52%, #e2e8f0 84%, #cbd5e1 100%);
       box-shadow: 0 0 28px 10px rgba(248, 250, 252, 0.45), 0 0 72px 26px rgba(186, 230, 253, 0.24);
@@ -693,39 +660,31 @@
   <!-- LEBENDIGE TAGESZEIT-HIMMELSKULISSE (HINTERGRUND, BLOCKIERT KEINE KLICKS) -->
   <div id="sky-backdrop" aria-hidden="true" class="fixed inset-0 pointer-events-none overflow-hidden z-0">
 
-    <!-- 1. MORGEN: Helle Sonne auf mittlerer Höhe + ferne fliegende Vögel -->
+    <!-- Gemeinsamer Horizont (top: 58%, etwas über dem Boden des Gefäßes) + wandernde Sonne -->
+    <div class="sky-horizon-stage">
+      <div id="sky-sun" class="celestial-pulse"></div>
+    </div>
+    <!-- 1. MORGEN & ABEND: Dynamische Vögel (werden zufällig per JS gesteuert) -->
     <div class="sky-scene sky-scene-morning">
-      <div class="morning-sun celestial-pulse"></div>
-      <!-- Dynamische Morgenvögel (werden zufällig per JS gesteuert) -->
       <div id="morning-birds-layer" class="absolute inset-0"></div>
     </div>
 
-    <!-- 2. TAG: Herrlich helle Sonne am höchsten + vereinzelte weiße Wolken -->
+    <!-- 2. TAG: Dynamische, zufällig erscheinende Wolken (nur tagsüber sichtbar) -->
     <div class="sky-scene sky-scene-day">
-      <div class="day-sun celestial-pulse"></div>
-      <!-- Dynamische, zufällig erscheinende Tageswolken -->
       <div id="day-clouds-layer" class="absolute inset-0"></div>
-    </div>
-
-    <!-- 3. ABEND: Untergehende, orange-rötliche Sonne, die am Horizont oberhalb der Gefäße versinkt -->
-    <div class="sky-scene sky-scene-evening">
-      <div class="evening-horizon-stage">
-        <div class="evening-horizon-glow"></div>
-        <div class="evening-sun celestial-pulse"></div>
-      </div>
-      <div class="evening-horizon-line"></div>
-      <div class="evening-horizon-haze"></div>
     </div>
 
     <!-- 4. NACHT: Mystisch weißer Mond + funkelnde Sterne + vereinzelte Sternschnuppen -->
     <div class="sky-scene sky-scene-night">
-      <div class="night-moon celestial-pulse">
-        <svg viewBox="0 0 68 68" class="w-full h-full">
-          <circle cx="24" cy="23" r="5.5" fill="#cbd5e1" opacity="0.34" />
-          <circle cx="43" cy="36" r="7.2" fill="#cbd5e1" opacity="0.28" />
-          <circle cx="29" cy="45" r="3.8" fill="#cbd5e1" opacity="0.32" />
-          <circle cx="45" cy="19" r="2.8" fill="#cbd5e1" opacity="0.26" />
-        </svg>
+      <div class="sky-horizon-stage">
+        <div id="sky-moon" class="night-moon celestial-pulse">
+          <svg viewBox="0 0 68 68" class="w-full h-full">
+            <circle cx="24" cy="23" r="5.5" fill="#cbd5e1" opacity="0.34" />
+            <circle cx="43" cy="36" r="7.2" fill="#cbd5e1" opacity="0.28" />
+            <circle cx="29" cy="45" r="3.8" fill="#cbd5e1" opacity="0.32" />
+            <circle cx="45" cy="19" r="2.8" fill="#cbd5e1" opacity="0.26" />
+          </svg>
+        </div>
       </div>
       <!-- Funkelndes Sternenfeld (wird beim Start dynamisch gefüllt) -->
       <div id="night-stars-layer" class="absolute inset-0"></div>
@@ -775,6 +734,19 @@
     >
       Zeit: Auto
     </button>
+    <div class="inline-flex items-center gap-1.5 bg-slate-800/80 border border-slate-700 rounded px-2 py-0.5">
+      <input
+        id="debug-time-slider"
+        type="range"
+        min="0"
+        max="1439"
+        step="1"
+        value="720"
+        aria-label="Uhrzeit simulieren"
+        class="w-24 sm:w-28 h-1.5 accent-sky-400 cursor-pointer"
+      />
+      <span id="debug-time-label" class="text-[10px] tabular-nums text-sky-300 w-9 text-right">12:00</span>
+    </div>
     <button
       id="debug-reset"
       type="button"
@@ -1109,11 +1081,11 @@
         <span class="text-sm font-extrabold text-slate-900">Cola</span>
       </button>
 
-      <!-- 4. Orangensaft -->
+      <!-- 4. O-Saft -->
       <button
         type="button"
         data-flavor="orange"
-        aria-label="Orangensaft auswählen"
+        aria-label="O-Saft auswählen"
         class="flavor-card flex flex-col items-center justify-center gap-1.5 bg-transparent border-0 p-1 cursor-pointer focus:outline-none"
       >
         <svg viewBox="0 0 80 100" class="w-20 h-24 drop-shadow-md" aria-hidden="true">
@@ -1126,7 +1098,7 @@
           <ellipse cx="40" cy="14" rx="24" ry="4.2" fill="none" stroke="#1e293b" stroke-width="3" />
           <line x1="25" y1="24" x2="29" y2="78" stroke="#ffffff" stroke-width="2.8" stroke-linecap="round" opacity="0.52" />
         </svg>
-        <span class="text-sm font-extrabold text-slate-900">Orangensaft</span>
+        <span class="text-sm font-extrabold text-slate-900">O-Saft</span>
       </button>
     </div>
 
@@ -1207,6 +1179,8 @@
       const elDebugToggleLimit = document.getElementById('debug-toggle-limit');
       const elDebugTestSound = document.getElementById('debug-test-sound');
       const elDebugTimeTheme = document.getElementById('debug-time-theme');
+      const elDebugTimeSlider = document.getElementById('debug-time-slider');
+      const elDebugTimeLabel = document.getElementById('debug-time-label');
       const elDebugReset = document.getElementById('debug-reset');
 
       // 10.000-ml-Meilenstein-Elemente
@@ -1337,7 +1311,7 @@
         night: '🌙 Nacht'
       };
       let simulatedTimeIndex = 0;
-
+      let simulatedMinutes = null; // 0..1439 wenn der Schieberegler genutzt wird
       // Audio-Kontext & sequenzieller Quack-Zähler
       let audioCtx = null;
       let duckQuackIndex = 0; // 0 -> 1 -> 2 -> 3 -> 0
@@ -1367,6 +1341,7 @@
       let bathDuck = null;
 
       // Kipp-Physik-State (Smartphone-Neigungssensor, grundsätzlich aktiv)
+      const MAX_TILT_DEG = 16; // Sanfter Begrenzer für alle Wasser- & Begleiter-Neigungen
       let targetTiltDeg = 0;
       let currentTiltDeg = 0;
       let tiltVelocity = 0;
@@ -1694,10 +1669,11 @@
         const maxBirdY = viewH * 0.38;
         const isMorning = document.body.classList.contains('theme-morning');
         const isDay = document.body.classList.contains('theme-day');
+        const isEvening = document.body.classList.contains('theme-evening');
         const isNight = document.body.classList.contains('theme-night');
 
-        // 1. Morgenvögel aktualisieren & zufällig neu spawnen
-        if (isMorning) {
+        // 1. Vögel morgens und abends aktualisieren & zufällig neu spawnen
+        if (isMorning || isEvening) {
           nextBirdSpawnIn -= dt;
           if (nextBirdSpawnIn <= 0 && dynamicBirds.length < 6) {
             spawnBirdGroup(false);
@@ -1764,7 +1740,7 @@
           }
         }
 
-        // 2. Tageswolken einzeln & zufällig aktualisieren
+        // 2. Wolken nur tagsüber einzeln & zufällig aktualisieren
         if (isDay) {
           nextCloudSpawnIn -= dt;
           if (nextCloudSpawnIn <= 0 && dynamicClouds.length < 4) {
@@ -1853,8 +1829,8 @@
           // Standard-Portrait-Achse (gamma) beibehalten
         }
 
-        // Wasser richtet sich gegen die Handy-Neigung waagerecht aus (begrenzt auf ±28°)
-        const clamped = Math.max(-28, Math.min(28, -rawTilt * 0.72));
+        // Wasser richtet sich gegen die Handy-Neigung waagerecht aus (sanft begrenzt auf ±MAX_TILT_DEG)
+        const clamped = Math.max(-MAX_TILT_DEG, Math.min(MAX_TILT_DEG, -rawTilt * 0.65));
         targetTiltDeg = clamped;
       }
 
@@ -1927,6 +1903,15 @@
         tiltVelocity += acc * dt;
         currentTiltDeg += tiltVelocity * dt;
 
+        // Harter Begrenzer auch gegen kurzes Überschwingen der Feder
+        if (currentTiltDeg > MAX_TILT_DEG) {
+          currentTiltDeg = MAX_TILT_DEG;
+          if (tiltVelocity > 0) tiltVelocity = 0;
+        } else if (currentTiltDeg < -MAX_TILT_DEG) {
+          currentTiltDeg = -MAX_TILT_DEG;
+          if (tiltVelocity < 0) tiltVelocity = 0;
+        }
+
         // Sanftes Einrasten bei minimaler Restbewegung
         if (Math.abs(targetTiltDeg - currentTiltDeg) < 0.02 && Math.abs(tiltVelocity) < 0.02) {
           currentTiltDeg = targetTiltDeg;
@@ -1969,24 +1954,101 @@
       /**
        * TAGESZEIT-STIMMUNG (AUTOMATISCH NACH GERÄTEUHR ODER DEBUG-SIMULATION)
        */
-      function getAutoTimeTheme() {
-        const hour = new Date().getHours();
-        if (hour >= 5 && hour < 12) return 'morning';
-        if (hour >= 12 && hour < 17) return 'day';
+      function getCurrentMinutesOfDay() {
+        if (typeof simulatedMinutes === 'number' && Number.isFinite(simulatedMinutes)) {
+          return Math.max(0, Math.min(1439, simulatedMinutes));
+        }
+        const now = new Date();
+        return now.getHours() * 60 + now.getMinutes();
+      }
+
+      function formatMinutesHHMM(totalMinutes) {
+        const m = ((Math.round(totalMinutes) % 1440) + 1440) % 1440;
+        const hh = String(Math.floor(m / 60)).padStart(2, '0');
+        const mm = String(m % 60).padStart(2, '0');
+        return `${hh}:${mm}`;
+      }
+
+      function getThemeForMinutes(totalMinutes) {
+        const hour = Math.floor(totalMinutes / 60);
+        if (hour >= 5 && hour < 9) return 'morning';
+        if (hour >= 9 && hour < 17) return 'day';
         if (hour >= 17 && hour < 21) return 'evening';
         return 'night';
       }
 
+      function getAutoTimeTheme() {
+        return getThemeForMinutes(getCurrentMinutesOfDay());
+      }
+
+      function updateCelestialArc(totalMinutes) {
+        const sunEl = document.getElementById('sky-sun');
+        const moonEl = document.getElementById('sky-moon');
+
+        // Sonne wandert von 05:00 (300) bis 21:00 (1260) von links nach rechts im Bogen
+        const dayStart = 5 * 60;
+        const dayEnd = 21 * 60;
+        const daySpan = dayEnd - dayStart;
+
+        if (sunEl) {
+          const pSun = Math.max(0, Math.min(1, (totalMinutes - dayStart) / daySpan));
+          const leftPct = 10 + pSun * 80;
+          const arcY = Math.sin(pSun * Math.PI); // 0 am Horizont -> 1 am Höchststand
+          const topPct = 96 - arcY * 80; // innerhalb .sky-horizon-stage (height: 58%)
+          sunEl.style.left = `${leftPct.toFixed(2)}%`;
+          sunEl.style.top = `${topPct.toFixed(2)}%`;
+        }
+
+        // Mond wandert von 21:00 (1260) bis 05:00 (300) ebenfalls von links nach rechts im Bogen
+        if (moonEl) {
+          let nightElapsed = totalMinutes - dayEnd;
+          if (nightElapsed < 0) nightElapsed += 1440;
+          const nightSpan = 8 * 60;
+          const pMoon = Math.max(0, Math.min(1, nightElapsed / nightSpan));
+          const leftPct = 10 + pMoon * 80;
+          const arcY = Math.sin(pMoon * Math.PI);
+          const topPct = 96 - arcY * 80;
+          moonEl.style.left = `${leftPct.toFixed(2)}%`;
+          moonEl.style.top = `${topPct.toFixed(2)}%`;
+        }
+      }
+
       function applyTimeTheme() {
         const mode = TIME_MODES[simulatedTimeIndex] || 'auto';
-        const activeTheme = mode === 'auto' ? getAutoTimeTheme() : mode;
+        let activeMinutes = getCurrentMinutesOfDay();
+        let activeTheme;
+
+        if (mode === 'auto') {
+          if (simulatedMinutes === null) {
+            const now = new Date();
+            activeMinutes = now.getHours() * 60 + now.getMinutes();
+          }
+          activeTheme = getThemeForMinutes(activeMinutes);
+        } else {
+          activeTheme = mode;
+          if (mode === 'morning') activeMinutes = 7 * 60 + 30;
+          else if (mode === 'day') activeMinutes = 13 * 60;
+          else if (mode === 'evening') activeMinutes = 19 * 60;
+          else activeMinutes = 1 * 60;
+        }
 
         document.body.classList.remove('theme-morning', 'theme-day', 'theme-evening', 'theme-night');
         document.body.classList.add(`theme-${activeTheme}`);
 
+        updateCelestialArc(activeMinutes);
+
+        if (elDebugTimeSlider) {
+          elDebugTimeSlider.value = String(Math.round(activeMinutes));
+        }
+        if (elDebugTimeLabel) {
+          elDebugTimeLabel.textContent = formatMinutesHHMM(activeMinutes);
+        }
+
         if (elDebugTimeTheme) {
-          elDebugTimeTheme.textContent = TIME_MODE_LABELS[mode] || 'Zeit: Auto';
-          const isSimulated = mode !== 'auto';
+          const isSimulated = mode !== 'auto' || simulatedMinutes !== null;
+          elDebugTimeTheme.textContent = (mode === 'auto' && simulatedMinutes !== null)
+            ? 'Zeit: Auto'
+            : (TIME_MODE_LABELS[mode] || 'Zeit: Auto');
           elDebugTimeTheme.classList.toggle('bg-violet-600/85', !isSimulated);
           elDebugTimeTheme.classList.toggle('hover:bg-violet-500', !isSimulated);
           elDebugTimeTheme.classList.toggle('bg-fuchsia-600', isSimulated);
@@ -4089,7 +4151,7 @@
       }
 
       /**
-       * 4 SEQUENZIELLE, PHYSIKALISCHE SPRITZER-VARIANTEN (STRIKT IM GEFÄSS GECLIPPT)
+       * 4 SEQUENZIELLE, REALISTISCHE SPRITZER-VARIANTEN (ORGANISCHE TROPFEN MIT GLANZLICHT, STRIKT GECLIPPT)
        */
       function triggerSloshAndSplash(vessel, surfaceY) {
         // 1. Kurzes Schwappen der Wasseroberfläche
@@ -4130,7 +4192,7 @@
               x: 120 + norm * 16 * spreadFactor,
               vx: norm * (78 + Math.random() * 24) * spreadFactor,
               vy: -(115 + (1 - Math.abs(norm)) * 45 + Math.random() * 22),
-              r: 2.2 + (1 - Math.abs(norm)) * 1.8,
+              r: 2.2 + (1 - Math.abs(norm)) * 1.9,
               color: i % 2 === 0 ? splashColorLight : splashColorBubble
             });
           }
@@ -4142,7 +4204,7 @@
               x: 120 - dir * 8 * spreadFactor + t * dir * 18 * spreadFactor,
               vx: dir * (40 + t * 85 + Math.random() * 18) * spreadFactor,
               vy: -(125 + Math.sin(t * Math.PI) * 55 + Math.random() * 20),
-              r: 2.0 + (1 - t * 0.4) * 2.1,
+              r: 2.0 + (1 - t * 0.4) * 2.2,
               color: i % 3 === 0 ? splashColorHighlight : splashColorMain
             });
           }
@@ -4154,7 +4216,7 @@
               x: 120 + norm * (isCenter ? 7 : 18) * spreadFactor,
               vx: norm * (isCenter ? 28 : 74) * spreadFactor,
               vy: isCenter ? -(165 + Math.random() * 48) : -(95 + Math.random() * 32),
-              r: isCenter ? 2.8 + Math.random() * 1.4 : 1.7 + Math.random() * 1.1,
+              r: isCenter ? 2.7 + Math.random() * 1.5 : 1.7 + Math.random() * 1.2,
               color: isCenter ? splashColorMain : splashColorBubble
             });
           }
@@ -4165,30 +4227,80 @@
               x: 120 + norm * 24 * spreadFactor,
               vx: norm * (95 + Math.random() * 35) * spreadFactor,
               vy: -(95 + Math.random() * 68),
-              r: 1.4 + Math.random() * 1.6,
+              r: 1.5 + Math.random() * 1.6,
               color: i % 2 === 0 ? splashColorLight : splashColorHighlight
             });
           }
         }
 
+        // Zusätzliche feine Nebel-Tröpfchen für mehr Dynamik
+        for (let m = 0; m < 6; m++) {
+          const norm = Math.random() * 2 - 1;
+          specs.push({
+            x: 120 + norm * 20 * spreadFactor,
+            vx: norm * (85 + Math.random() * 48) * spreadFactor,
+            vy: -(110 + Math.random() * 85),
+            r: 0.9 + Math.random() * 0.7,
+            color: splashColorHighlight,
+            isMist: true
+          });
+        }
+
         specs.forEach(function (s) {
-          const el = document.createElementNS(svgNS, 'ellipse');
-          el.setAttribute('rx', s.r.toFixed(1));
-          el.setAttribute('ry', s.r.toFixed(1));
-          el.setAttribute('fill', s.color);
-          el.setAttribute('opacity', '0.92');
-          splashLayer.appendChild(el);
+          const g = document.createElementNS(svgNS, 'g');
+          const r = s.r;
+
+          if (s.isMist) {
+            const dot = document.createElementNS(svgNS, 'circle');
+            dot.setAttribute('cx', '0');
+            dot.setAttribute('cy', '0');
+            dot.setAttribute('r', r.toFixed(2));
+            dot.setAttribute('fill', s.color);
+            dot.setAttribute('opacity', '0.78');
+            g.appendChild(dot);
+          } else {
+            // Organische Tropfen-/Tränenform (Spitze zeigt nach hinten, Rundung nach vorne in Flugrichtung)
+            const drop = document.createElementNS(svgNS, 'path');
+            drop.setAttribute(
+              'd',
+              `M ${(r * 1.15).toFixed(2)} 0 ` +
+              `C ${(r * 1.15).toFixed(2)} ${(r * 0.72).toFixed(2)}, ${(r * 0.25).toFixed(2)} ${(r * 0.92).toFixed(2)}, ${(-r * 0.45).toFixed(2)} ${(r * 0.56).toFixed(2)} ` +
+              `C ${(-r * 1.15).toFixed(2)} ${(r * 0.22).toFixed(2)}, ${(-r * 1.55).toFixed(2)} ${(r * 0.06).toFixed(2)}, ${(-r * 1.75).toFixed(2)} 0 ` +
+              `C ${(-r * 1.55).toFixed(2)} ${(-r * 0.06).toFixed(2)}, ${(-r * 1.15).toFixed(2)} ${(-r * 0.22).toFixed(2)}, ${(-r * 0.45).toFixed(2)} ${(-r * 0.56).toFixed(2)} ` +
+              `C ${(r * 0.25).toFixed(2)} ${(-r * 0.92).toFixed(2)}, ${(r * 1.15).toFixed(2)} ${(-r * 0.72).toFixed(2)}, ${(r * 1.15).toFixed(2)} 0 Z`
+            );
+            drop.setAttribute('fill', s.color);
+            drop.setAttribute('fill-opacity', '0.9');
+            drop.setAttribute('stroke', splashPalette.front[2]);
+            drop.setAttribute('stroke-width', '0.35');
+            drop.setAttribute('stroke-opacity', '0.35');
+
+            // Kleines weißes Glanzlicht auf dem Tropfen
+            const shine = document.createElementNS(svgNS, 'ellipse');
+            shine.setAttribute('cx', (r * 0.35).toFixed(2));
+            shine.setAttribute('cy', (-r * 0.28).toFixed(2));
+            shine.setAttribute('rx', (r * 0.36).toFixed(2));
+            shine.setAttribute('ry', (r * 0.16).toFixed(2));
+            shine.setAttribute('fill', '#ffffff');
+            shine.setAttribute('opacity', '0.82');
+
+            g.appendChild(drop);
+            g.appendChild(shine);
+          }
+
+          splashLayer.appendChild(g);
 
           splashParticles.push({
-            el: el,
+            el: g,
             x: s.x,
             y: originY,
             vx: s.vx,
             vy: s.vy,
-            r: s.r,
+            r: r,
+            isMist: Boolean(s.isMist),
             life: 0,
-            maxLife: 0.48 + Math.random() * 0.24,
-            floorY: originY + 12
+            maxLife: (s.isMist ? 0.34 : 0.48) + Math.random() * 0.24,
+            floorY: originY + 14
           });
         });
 
@@ -4220,16 +4332,15 @@
           }
 
           const speed = Math.hypot(p.vx, p.vy);
-          const stretch = 1 + Math.min(0.65, speed / 260);
+          const stretchX = p.isMist ? 1 : 1 + Math.min(0.55, speed / 290);
+          const scaleY = p.isMist ? 1 : 1 / Math.sqrt(stretchX);
           const angle = Math.atan2(p.vy, p.vx) * (180 / Math.PI);
-          const opacity = Math.max(0, 0.92 * (1 - progress * progress));
+          const opacity = Math.max(0, (p.isMist ? 0.72 : 0.94) * (1 - progress * progress));
 
-          p.el.setAttribute('rx', (p.r * stretch).toFixed(1));
-          p.el.setAttribute('ry', (p.r / Math.sqrt(stretch)).toFixed(1));
           p.el.setAttribute('opacity', opacity.toFixed(2));
           p.el.setAttribute(
             'transform',
-            `translate(${p.x.toFixed(1)}, ${p.y.toFixed(1)}) rotate(${angle.toFixed(1)})`
+            `translate(${p.x.toFixed(1)}, ${p.y.toFixed(1)}) rotate(${angle.toFixed(1)}) scale(${stretchX.toFixed(2)}, ${scaleY.toFixed(2)})`
           );
 
           remaining.push(p);
@@ -4653,20 +4764,29 @@
       });
 
       elDebugTimeTheme.addEventListener('click', function () {
+        simulatedMinutes = null;
         simulatedTimeIndex = (simulatedTimeIndex + 1) % TIME_MODES.length;
         triggerHaptic(10);
         applyTimeTheme();
       });
 
+      if (elDebugTimeSlider) {
+        elDebugTimeSlider.addEventListener('input', function () {
+          simulatedTimeIndex = 0; // Auto-Logik auf Basis der Slider-Uhrzeit
+          simulatedMinutes = Number(elDebugTimeSlider.value);
+          applyTimeTheme();
+        });
+      }
+
       // Tageszeit automatisch nachführen (alle 60 Sekunden & beim Zurückkehren in die App)
       setInterval(function () {
-        if (TIME_MODES[simulatedTimeIndex] === 'auto') {
+        if (TIME_MODES[simulatedTimeIndex] === 'auto' && simulatedMinutes === null) {
           applyTimeTheme();
         }
       }, 60000);
 
       document.addEventListener('visibilitychange', function () {
-        if (!document.hidden && TIME_MODES[simulatedTimeIndex] === 'auto') {
+        if (!document.hidden && TIME_MODES[simulatedTimeIndex] === 'auto' && simulatedMinutes === null) {
           applyTimeTheme();
         }
       });
