@@ -177,27 +177,85 @@
       100% { transform: scale(1) translateY(0); opacity: 1; }
     }
 
-    .milestone-star-pop {
-      animation: milestoneStarPop 0.56s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+    .milestone-star-spin {
+      animation: milestoneStarSpin 10s linear infinite;
     }
 
-    .milestone-star-spin {
-      animation: milestoneStarSpin 9s linear infinite;
-      transform-origin: center center;
+    .milestone-star-pop {
+      animation: milestoneStarPop 0.55s cubic-bezier(0.22, 1.45, 0.36, 1) forwards;
     }
 
     .milestone-bucket-pop {
-      animation: milestoneBucketPop 0.58s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+      animation: milestoneBucketPop 0.52s cubic-bezier(0.22, 1.5, 0.36, 1) forwards;
     }
 
     .milestone-banner-slam {
       opacity: 0;
-      animation: milestoneBannerSlam 0.46s cubic-bezier(0.34, 1.56, 0.64, 1) 0.42s forwards;
+      animation: milestoneBannerSlam 0.44s cubic-bezier(0.22, 1.45, 0.36, 1) 0.42s forwards;
     }
 
     .milestone-btn-pop {
       opacity: 0;
-      animation: milestoneBtnFadeIn 0.34s cubic-bezier(0.34, 1.56, 0.64, 1) 0.72s forwards;
+      animation: milestoneBtnFadeIn 0.32s ease-out 0.65s forwards;
+    }
+
+    /* Sanftes Aufsteigen einer "+50"-Zahl von der Wasseroberfläche in eine zufällige Richtung */
+    @keyframes floatPlusBadge {
+      0% { transform: translate(-50%, 0) scale(0.72); opacity: 0; }
+      15% { transform: translate(calc(-50% + var(--dx, 0px) * 0.22), -10px) scale(1.08); opacity: 1; }
+      66% { transform: translate(calc(-50% + var(--dx, 0px) * 0.72), -36px) scale(1.02); opacity: 0.96; }
+      100% { transform: translate(calc(-50% + var(--dx, 0px)), -58px) scale(0.95); opacity: 0; }
+    }
+
+    .floating-plus-badge {
+      position: absolute;
+      left: 50%;
+      pointer-events: none;
+      text-shadow: 0 2px 6px rgba(15, 23, 42, 0.32), 0 0 2px rgba(255, 255, 255, 0.85);
+      animation: floatPlusBadge 1.0s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    /* Gefäß-Galerie Modal (3. Menü-Knopf) */
+    #gallery-screen {
+      background-color: transparent;
+      transition: opacity 0.32s ease, visibility 0.32s ease;
+    }
+
+    #gallery-screen.is-hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    #menu-screen.is-gallery-open #menu-buttons,
+    #menu-screen.is-gallery-open #menu-title-wrap {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    /* Silhouette-Darstellung in der Gefäß-Galerie: reine ausgegraute Kontur mit weißer/schwarzer Umrandung je nach Tageszeit */
+    .gallery-sticker-outline {
+      fill: rgba(255, 255, 255, 0.96);
+      stroke: rgba(255, 255, 255, 0.96);
+      stroke-width: 22px;
+      stroke-linejoin: round;
+      stroke-linecap: round;
+      transition: fill 0.3s ease, stroke 0.3s ease;
+    }
+
+    body.theme-evening .gallery-sticker-outline,
+    body.theme-night .gallery-sticker-outline {
+      fill: rgba(0, 0, 0, 0.94);
+      stroke: rgba(0, 0, 0, 0.94);
+    }
+
+    .gallery-vessel-svg {
+      filter: drop-shadow(0 4px 8px rgba(15, 23, 42, 0.22));
+      transition: transform 0.14s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .gallery-silhouette-btn:active .gallery-vessel-svg {
+      transform: scale(0.92);
     }
 
     /* ============================================================
@@ -384,6 +442,13 @@
       background-color: rgba(120, 53, 15, 0.85);
       border-color: #f59e0b;
       color: #fef3c7;
+    }
+
+    body.theme-night #mute-btn,
+    body.theme-night #home-btn {
+      background-color: rgba(30, 41, 59, 0.72);
+      border-color: rgba(148, 163, 184, 0.55);
+      color: #f1f5f9;
     }
 
     /* ============================================================
@@ -929,6 +994,26 @@
   <!-- HAUPT-CONTAINER (Mobile-first, 1-Screen ohne Scrollen, über der Himmelskulisse) -->
   <main class="relative z-10 w-full max-w-md flex-1 min-h-0 flex flex-col justify-between px-5 pt-4 pb-7">
 
+    <!-- Leicht transparentes Lautsprecher-Symbol oben links (Ton an/aus) -->
+    <button
+      id="mute-btn"
+      type="button"
+      aria-label="Ton stummschalten"
+      title="Ton an / aus"
+      class="absolute top-3 left-4 z-30 w-10 h-10 rounded-full bg-white/45 hover:bg-white/75 active:scale-90 border-2 border-slate-800/35 text-slate-800/75 flex items-center justify-center backdrop-blur-[2px] shadow-sm transition-all cursor-pointer focus:outline-none"
+    >
+      <svg id="mute-icon-on" xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+        <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+        <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+        <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
+      </svg>
+      <svg id="mute-icon-off" xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+        <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+        <line x1="23" y1="9" x2="17" y2="15" />
+        <line x1="17" y1="9" x2="23" y2="15" />
+      </svg>
+    </button>
+
     <!-- Leicht transparentes Haus-Symbol oben rechts (zurück zum Menü) -->
     <button
       id="home-btn"
@@ -963,8 +1048,10 @@
 
     <!-- 2. MITTELBEREICH: Hochwertiges 2D-SVG-Gefäß & Limit-Hinweis -->
     <section class="flex-1 flex flex-col items-center justify-center relative my-1 min-h-0">
-      <div id="vessel-stage" class="w-full max-w-[280px] h-full max-h-[320px] flex items-center justify-center">
-        <!-- SVG wird per JavaScript beim Start sofort gerendert -->
+      <div id="vessel-stage-wrap" class="relative w-full max-w-[280px] h-full max-h-[320px] flex items-center justify-center">
+        <div id="vessel-stage" class="w-full h-full flex items-center justify-center">
+          <!-- SVG wird per JavaScript beim Start sofort gerendert -->
+        </div>
       </div>
 
       <!-- Klarer Hinweis bei Erreichen des Tageslimits -->
@@ -1190,6 +1277,16 @@
       >
         <span class="text-xl font-black tracking-wider leading-none">GESCHMACK</span>
       </button>
+
+      <!-- Haptischer 3D-GEFÄSSE-Knopf (3. Platz im Menü-Container) -->
+      <button
+        id="menu-gallery-btn"
+        type="button"
+        aria-label="Gefäß-Übersicht öffnen"
+        class="menu-start-btn w-48 h-14 rounded-2xl bg-gradient-to-b from-white to-sky-50 hover:from-white hover:to-sky-100 text-slate-900 border-4 border-slate-800 flex items-center justify-center cursor-pointer focus:outline-none"
+      >
+        <span class="text-xl font-black tracking-wider leading-none">GEFÄSSE</span>
+      </button>
     </div>
 
     <!-- Chugfinity-Überschrift oberhalb des Wassers (nur auf der Start-/Menüseite) -->
@@ -1372,6 +1469,28 @@
     </button>
   </div>
 
+  <!-- GEFÄSS-GALERIE (3x3-Übersicht aller 9 Stufen als reine ausgegraute Silhouetten) -->
+  <div
+    id="gallery-screen"
+    role="dialog"
+    aria-modal="true"
+    aria-label="Gefäß-Übersicht"
+    class="fixed inset-0 z-50 hidden is-hidden flex-col items-center justify-center px-6"
+  >
+    <div id="gallery-grid" class="grid grid-cols-3 gap-x-5 gap-y-5 w-full max-w-[300px] justify-items-center items-center">
+      <!-- Wird dynamisch beim Öffnen befüllt -->
+    </div>
+
+    <button
+      id="gallery-back-btn"
+      type="button"
+      aria-label="Zurück zum Menü"
+      class="menu-start-btn mt-8 w-36 h-11 rounded-2xl bg-gradient-to-b from-white to-sky-50 hover:from-white hover:to-sky-100 text-slate-900 border-[3px] border-slate-800 flex items-center justify-center cursor-pointer focus:outline-none"
+    >
+      <span class="text-base font-black tracking-wider leading-none">ZURÜCK</span>
+    </button>
+  </div>
+
   <!-- 10.000-ML-MEILENSTEIN-POP-UP (aufploppender Eimer + drehender goldener Stern + schräges Banner) -->
   <div
     id="milestone-modal"
@@ -1458,10 +1577,14 @@
 
       // DOM-Referenzen
       const elHomeBtn = document.getElementById('home-btn');
+      const elMuteBtn = document.getElementById('mute-btn');
+      const elMuteIconOn = document.getElementById('mute-icon-on');
+      const elMuteIconOff = document.getElementById('mute-icon-off');
       const elVesselName = document.getElementById('vessel-name');
       const elVesselProgress = document.getElementById('vessel-progress');
       const elTotalDisplay = document.getElementById('total-display');
       const elTodayDisplay = document.getElementById('today-display');
+      const elVesselStageWrap = document.getElementById('vessel-stage-wrap');
       const elVesselStage = document.getElementById('vessel-stage');
       const elLimitBanner = document.getElementById('limit-banner');
       const elAddBtn = document.getElementById('add-btn');
@@ -1487,7 +1610,14 @@
       const elMenuScreen = document.getElementById('menu-screen');
       const elMenuStartBtn = document.getElementById('menu-start-btn');
       const elMenuFlavorBtn = document.getElementById('menu-flavor-btn');
+      const elMenuGalleryBtn = document.getElementById('menu-gallery-btn');
       const elMenuWaterTilt = document.getElementById('menu-water-tilt');
+
+      // Galerie-Elemente
+      const elGalleryScreen = document.getElementById('gallery-screen');
+      const elGalleryGrid = document.getElementById('gallery-grid');
+      const elGalleryBackBtn = document.getElementById('gallery-back-btn');
+      let activeGalleryHintBtn = null;
 
       // Intro-Elemente
       const elTapToStartScreen = document.getElementById('tap-to-start-screen');
@@ -1507,7 +1637,8 @@
         todayTotal: 0,
         currentDateKey: getTodayDateKey(),
         bucketMilestoneDone: false,
-        flavor: 'water'
+        flavor: 'water',
+        muted: false
       };
 
       // Farb-Paletten für alle 4 Getränke-Skins (Menü & Gefäße)
@@ -2380,6 +2511,9 @@
             if (typeof parsed.flavor === 'string' && FLAVORS[parsed.flavor]) {
               state.flavor = parsed.flavor;
             }
+            if (typeof parsed.muted === 'boolean') {
+              state.muted = parsed.muted;
+            }
           }
         } catch (err) {
           // Fallback auf In-Memory-State bei blockiertem localStorage
@@ -2449,6 +2583,7 @@
       }
 
       function ensureAudioContext() {
+        if (state.muted) return null;
         try {
           const AudioCtx = window.AudioContext || window.webkitAudioContext;
           if (!AudioCtx) return null;
@@ -2462,6 +2597,14 @@
         } catch (err) {
           return null;
         }
+      }
+
+      function applyMuteUI() {
+        if (!elMuteBtn || !elMuteIconOn || !elMuteIconOff) return;
+        elMuteIconOn.classList.toggle('hidden', state.muted);
+        elMuteIconOff.classList.toggle('hidden', !state.muted);
+        elMuteBtn.setAttribute('aria-label', state.muted ? 'Ton aktivieren' : 'Ton stummschalten');
+        elMuteBtn.classList.toggle('opacity-55', state.muted);
       }
 
       // Authentisches Wasser-Gluggern / Blubbern beim Einschenken
@@ -4914,6 +5057,136 @@
         elDebugToggleLimit.classList.toggle('hover:bg-rose-500', limitBypassed);
       }
 
+      function getVesselSilhouettePaths(vesselId) {
+        switch (vesselId) {
+          case 'glas':
+            return `<path d="M71 64 A49 7.5 0 0 1 169 64 L156 240 Q120 250 84 240 Z" />`;
+          case 'pet':
+            return `
+              <rect x="103" y="34" width="34" height="24" rx="4.5" />
+              <path d="M106 54 L134 54 L134 72 C150 84 158 96 158 114 L158 140 C152 148 152 162 158 170 L158 232 Q158 246 140 246 Q130 246 120 242 Q110 246 100 246 Q82 246 82 232 L82 170 C88 162 88 148 82 140 L82 114 C82 96 90 84 106 72 Z" />
+            `;
+          case 'glasflasche':
+            return `
+              <rect x="103" y="32" width="34" height="22" rx="4" />
+              <path d="M106 50 L134 50 L134 88 C156 98 164 114 164 134 L164 234 Q164 246 148 246 L92 246 Q76 246 76 234 L76 134 C76 114 84 98 106 88 Z" />
+            `;
+          case 'kanister':
+            return `
+              <rect x="69" y="32" width="30" height="20" rx="4" />
+              <path d="M72 48 L96 48 L96 64 C96 69 102 72 110 72 L152 72 C174 72 184 86 184 108 L184 230 C184 242 175 246 164 246 L76 246 C65 246 56 242 56 230 L56 106 C56 84 64 74 72 68 Z" />
+            `;
+          case 'eimer':
+            return `
+              <path d="M47 92 C48 32 192 32 193 92 L191 100 L188 100 L171 241 Q120 251 69 241 L52 100 L49 100 Z" />
+            `;
+          case 'tank':
+            return `
+              <rect x="100" y="34" width="40" height="20" rx="4" />
+              <path d="M103 48 L137 48 L137 68 C160 76 172 90 172 108 L172 232 Q172 246 154 246 L86 246 Q68 246 68 232 L68 108 C68 90 80 76 103 68 Z" />
+            `;
+          case 'aquarium':
+            return `<path d="M31 94 L44 80 L196 80 L209 94 L209 244 L31 244 Z" />`;
+          case 'planschbecken':
+            return `<path d="M14 118 A106 16 0 0 1 226 118 C234 120 234 157 227 157 C235 157 235 196 226 196 C234 196 234 236 221 239 A104 15 0 0 1 19 239 C6 236 6 196 14 196 C5 196 5 157 13 157 C6 157 6 120 14 118 Z" />`;
+          case 'badewanne':
+            return `
+              <path d="M23 115 A97 14 0 0 1 171 102 L171 91 C174 71 200.5 72 200.5 92 L200.5 247 L213 249 L195 251 L195 245 C188 243 178 240 168 240 L167 249 Q120 253 73 249 L72 240 C44 238 30 183 27 123 L25 123 Z" />
+            `;
+          default:
+            return `<path d="M71 64 L169 64 L156 240 Q120 250 84 240 Z" />`;
+        }
+      }
+
+      function hideGalleryHint() {
+        if (!activeGalleryHintBtn) return;
+        const bubble = activeGalleryHintBtn.querySelector('.gallery-item-popup');
+        if (bubble) bubble.classList.add('hidden');
+        activeGalleryHintBtn = null;
+      }
+
+      function renderVesselGallery() {
+        if (!elGalleryGrid) return;
+        activeGalleryHintBtn = null;
+        elGalleryGrid.innerHTML = VESSELS.map(function (v, idx) {
+          const prevMaxMl = idx === 0 ? 0 : VESSELS[idx - 1].maxMl;
+          const isUnlocked = idx === 0 || state.lifetimeTotal > prevMaxMl || (idx === 5 && state.lifetimeTotal === 10000 && state.bucketMilestoneDone);
+          const silhouettePaths = getVesselSilhouettePaths(v.id);
+
+          let graphicMarkup = '';
+          if (isUnlocked) {
+            const parts = getVesselSvgParts(v.id);
+            graphicMarkup = `
+              <svg viewBox="0 0 240 270" class="gallery-vessel-svg w-full h-full overflow-visible" aria-hidden="true">
+                <g class="gallery-sticker-outline" pointer-events="none">${silhouettePaths}</g>
+                <g pointer-events="none">${parts.backLayer}</g>
+                ${parts.innerOverlay || ''}
+                <g pointer-events="none">${parts.frontLayer}</g>
+              </svg>
+            `;
+          } else {
+            graphicMarkup = `
+              <svg viewBox="0 0 240 270" class="gallery-vessel-svg w-full h-full overflow-visible" aria-hidden="true">
+                <g class="gallery-sticker-outline" pointer-events="none">${silhouettePaths}</g>
+                <g fill="#64748b">${silhouettePaths}</g>
+              </svg>
+            `;
+          }
+
+          return `
+            <button
+              type="button"
+              data-vessel-max="${v.maxMl}"
+              aria-label="${isUnlocked ? v.name : 'Gefäß-Hinweis anzeigen'}"
+              class="gallery-silhouette-btn relative bg-transparent border-0 p-1 flex items-center justify-center cursor-pointer focus:outline-none"
+            >
+              <div class="gallery-item-popup hidden absolute inset-0 z-30 pointer-events-none flex items-center justify-center">
+                <div class="gallery-item-popup-card bg-slate-600/50 backdrop-blur-[2px] text-white border-2 border-slate-800 rounded-xl px-2 py-1 text-[11px] font-extrabold leading-tight text-center shadow-md w-[94px]">
+                  trinke ${formatMl(v.maxMl)} ml<br />Wasser
+                </div>
+              </div>
+              <div class="w-16 h-20 flex items-center justify-center pointer-events-none">
+                ${graphicMarkup}
+              </div>
+            </button>
+          `;
+        }).join('');
+      }
+
+      function showGalleryHintForButton(btn) {
+        if (!btn) return;
+        const wasSame = activeGalleryHintBtn === btn;
+        hideGalleryHint();
+        if (wasSame) return;
+
+        const bubble = btn.querySelector('.gallery-item-popup');
+        const card = btn.querySelector('.gallery-item-popup-card');
+        if (!bubble || !card) return;
+        bubble.classList.remove('hidden');
+        card.classList.remove('animate-vessel-pop');
+        void card.offsetWidth;
+        card.classList.add('animate-vessel-pop');
+        activeGalleryHintBtn = btn;
+      }
+
+      function spawnFloatingPlusBadge(amountMl, vessel, surfaceY) {
+        if (!elVesselStageWrap) return;
+        const badge = document.createElement('span');
+        const clampedY = Math.min(vessel.maxY - 2, Math.max(vessel.minY + 4, surfaceY + 4));
+        const topPct = (clampedY / 270) * 100;
+        const randomDx = Math.round((Math.random() - 0.5) * 76);
+
+        badge.className = 'floating-plus-badge text-lg sm:text-xl font-black text-white tracking-tight select-none';
+        badge.style.top = `${topPct.toFixed(1)}%`;
+        badge.style.setProperty('--dx', `${randomDx}px`);
+        badge.textContent = `+${formatMl(amountMl)}`;
+
+        elVesselStageWrap.appendChild(badge);
+        setTimeout(function () {
+          if (badge.parentNode) badge.parentNode.removeChild(badge);
+        }, 1020);
+      }
+
       /**
        * 10.000-ML-MEILENSTEIN: KONFETTI & POP-UP
        */
@@ -5144,6 +5417,7 @@
           triggerHaptic(16);
           const fillRatio = getFillRatio(state.lifetimeTotal, nextInfo.vessel);
           const surfaceY = getSurfaceY(nextInfo.vessel, fillRatio);
+          spawnFloatingPlusBadge(allowedAdd, nextInfo.vessel, surfaceY);
           playWaterGlugSound(fillRatio);
           if (vesselChanged) {
             playSwooshSound(nextInfo.index > prevInfo.index);
@@ -5186,6 +5460,19 @@
       /**
        * EVENT-LISTENER
        */
+      if (elMuteBtn) {
+        elMuteBtn.addEventListener('click', function () {
+          state.muted = !state.muted;
+          saveState();
+          applyMuteUI();
+          triggerHaptic(10);
+          if (!state.muted) {
+            ensureAudioContext();
+            playWaterGlugSound(0.45);
+          }
+        });
+      }
+
       if (elHomeBtn && elMenuScreen) {
         elHomeBtn.addEventListener('click', function () {
           triggerHaptic(14);
@@ -5193,6 +5480,59 @@
           requestAnimationFrame(function () {
             elMenuScreen.classList.remove('is-hidden');
           });
+        });
+      }
+
+      if (elMenuGalleryBtn && elGalleryScreen) {
+        elMenuGalleryBtn.addEventListener('click', function () {
+          requestIosTiltPermission();
+          ensureAudioContext();
+          playWaterGlugSound(0.45);
+          triggerHaptic(18);
+          renderVesselGallery();
+          elMenuGalleryBtn.classList.add('is-pressed');
+          setTimeout(function () {
+            elMenuGalleryBtn.classList.remove('is-pressed');
+            if (elMenuScreen) elMenuScreen.classList.add('is-gallery-open');
+            elGalleryScreen.classList.remove('hidden');
+            elGalleryScreen.classList.add('flex');
+            requestAnimationFrame(function () {
+              elGalleryScreen.classList.remove('is-hidden');
+            });
+          }, 110);
+        });
+      }
+
+      if (elGalleryBackBtn && elGalleryScreen) {
+        elGalleryBackBtn.addEventListener('click', function () {
+          hideGalleryHint();
+          ensureAudioContext();
+          playWaterGlugSound(0.45);
+          triggerHaptic(14);
+          elGalleryBackBtn.classList.add('is-pressed');
+          setTimeout(function () {
+            elGalleryBackBtn.classList.remove('is-pressed');
+            elGalleryScreen.classList.add('is-hidden');
+            if (elMenuScreen) elMenuScreen.classList.remove('is-gallery-open');
+            setTimeout(function () {
+              elGalleryScreen.classList.add('hidden');
+              elGalleryScreen.classList.remove('flex');
+            }, 320);
+          }, 100);
+        });
+      }
+
+      if (elGalleryScreen) {
+        elGalleryScreen.addEventListener('click', function (e) {
+          const btn = e.target.closest('.gallery-silhouette-btn');
+          if (btn) {
+            triggerHaptic(10);
+            showGalleryHintForButton(btn);
+            return;
+          }
+          if (!e.target.closest('#gallery-back-btn')) {
+            hideGalleryHint();
+          }
         });
       }
 
@@ -5358,6 +5698,7 @@
       initNightStars();
       initDynamicSkyElements();
       loadState();
+      applyMuteUI();
       applyFlavor();
       applyTimeTheme();
       updateUI();
