@@ -270,10 +270,53 @@
       100% { transform: scale(2.8); opacity: 0; stroke-width: 2px; }
     }
 
-    .intro-splash-ring.is-active {
+    @keyframes introRippleWave {
+      0% { transform: scale(0.28); opacity: 0; }
+      18% { opacity: 0.9; }
+      100% { transform: scale(1.65); opacity: 0; }
+    }
+
+    @keyframes introRippleCrest {
+      0% { transform: scale(0.25); opacity: 0; }
+      20% { opacity: 0.72; }
+      100% { transform: scale(1.48); opacity: 0; }
+    }
+
+    @keyframes introDropletFly {
+      0% { transform: translate(0, 0) scale(0.4); opacity: 0; }
+      18% { opacity: 0.95; }
+      75% { opacity: 0.85; }
+      100% { transform: translate(var(--dx), var(--dy)) scale(0.15); opacity: 0; }
+    }
+
+    .intro-splash-ring.is-active .intro-ripple-1 {
       transform-box: fill-box;
       transform-origin: center;
-      animation: introSplashRing 0.55s ease-out forwards;
+      animation: introRippleWave 0.68s cubic-bezier(0.16, 0.84, 0.32, 1) forwards;
+    }
+
+    .intro-splash-ring.is-active .intro-ripple-2 {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: introRippleWave 0.78s cubic-bezier(0.16, 0.84, 0.32, 1) 0.08s forwards;
+    }
+
+    .intro-splash-ring.is-active .intro-ripple-3 {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: introRippleWave 0.86s cubic-bezier(0.16, 0.84, 0.32, 1) 0.16s forwards;
+    }
+
+    .intro-splash-ring.is-active .intro-ripple-crest {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: introRippleCrest 0.62s ease-out 0.04s forwards;
+    }
+
+    .intro-splash-ring.is-active .intro-splash-drop {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: introDropletFly 0.56s cubic-bezier(0.18, 0.88, 0.34, 1) var(--delay, 0s) forwards;
     }
 
     /* Tageszeit-Stimmungen (Hintergrund & sanfte Übergänge) */
@@ -780,21 +823,27 @@
   <!-- LEBENDIGE TAGESZEIT-HIMMELSKULISSE (HINTERGRUND, BLOCKIERT KEINE KLICKS) -->
   <div id="sky-backdrop" aria-hidden="true" class="fixed inset-0 pointer-events-none overflow-hidden z-0">
 
-    <!-- Gemeinsamer Horizont (top: 58%, etwas über dem Boden des Gefäßes) + wandernde Sonne -->
+    <!-- Gemeinsamer Horizont & wandernde Sonne (Morgen -> Tag -> Abend im Bogen von links nach rechts) -->
     <div class="sky-horizon-stage">
       <div id="sky-sun" class="celestial-pulse"></div>
     </div>
-    <!-- 1. MORGEN & ABEND: Dynamische Vögel (werden zufällig per JS gesteuert) -->
+
+    <!-- 1. MORGEN & ABEND: Ferne fliegende Vögel -->
     <div class="sky-scene sky-scene-morning">
+      <!-- Dynamische Vögel (werden zufällig per JS gesteuert) -->
       <div id="morning-birds-layer" class="absolute inset-0"></div>
     </div>
 
-    <!-- 2. TAG: Dynamische, zufällig erscheinende Wolken (nur tagsüber sichtbar) -->
+    <!-- 2. TAG: Vereinzelte weiße Wolken -->
     <div class="sky-scene sky-scene-day">
+      <!-- Dynamische, zufällig erscheinende Tageswolken -->
       <div id="day-clouds-layer" class="absolute inset-0"></div>
     </div>
 
-    <!-- 4. NACHT: Mystisch weißer Mond + funkelnde Sterne + vereinzelte Sternschnuppen -->
+    <!-- 3. ABEND: Warmer Horizont-Glanz -->
+    <div class="sky-scene sky-scene-evening"></div>
+
+    <!-- 4. NACHT: Wandernder weißer Mond + funkelnde Sterne + vereinzelte Sternschnuppen -->
     <div class="sky-scene sky-scene-night">
       <div class="sky-horizon-stage">
         <div id="sky-moon" class="night-moon celestial-pulse">
@@ -1010,9 +1059,33 @@
       </svg>
     </div>
 
-    <!-- Spritz-Ring beim Aufplatschen des Titels -->
-    <svg viewBox="0 0 240 240" class="absolute w-72 h-72 pointer-events-none z-10 overflow-visible" aria-hidden="true">
-      <circle id="intro-splash-ring" class="intro-splash-ring" cx="120" cy="120" r="38" fill="none" stroke="#e0f2fe" stroke-width="0" opacity="0" />
+    <!-- Realistische Platsch-Wellen & Tropfen beim Eintauchen des Titels -->
+    <svg viewBox="0 0 360 220" class="absolute w-[360px] sm:w-[410px] h-[220px] pointer-events-none z-10 overflow-visible" aria-hidden="true">
+      <g id="intro-splash-ring" class="intro-splash-ring">
+        <!-- Konzentrische, ovale Wasser-Wellenringe passend zum breiten Schriftzug -->
+        <ellipse class="intro-ripple-1 intro-splash-tint" cx="180" cy="112" rx="112" ry="44" fill="none" stroke="#e0f2fe" stroke-width="5.5" opacity="0" />
+        <ellipse class="intro-ripple-2 intro-splash-tint" cx="180" cy="112" rx="94" ry="36" fill="none" stroke="#e0f2fe" stroke-width="3.6" opacity="0" />
+        <ellipse class="intro-ripple-3 intro-splash-tint" cx="180" cy="112" rx="76" ry="28" fill="none" stroke="#e0f2fe" stroke-width="2.2" opacity="0" />
+        <!-- Heller innerer Schaum-/Glanzkranz -->
+        <ellipse class="intro-ripple-crest intro-splash-crest" cx="180" cy="112" rx="88" ry="33" fill="none" stroke="#ffffff" stroke-width="2.4" stroke-dasharray="18 10 8 12" stroke-linecap="round" opacity="0" />
+
+        <!-- Wegspritzende Wassertropfen rund um den Schriftzug -->
+        <g class="intro-splash-tint" fill="#e0f2fe">
+          <circle class="intro-splash-drop" cx="92" cy="96" r="4.2" opacity="0" style="--dx: -44px; --dy: -38px; --delay: 0.02s;" />
+          <circle class="intro-splash-drop" cx="118" cy="84" r="3.4" opacity="0" style="--dx: -26px; --dy: -48px; --delay: 0.04s;" />
+          <circle class="intro-splash-drop" cx="154" cy="78" r="3.8" opacity="0" style="--dx: -10px; --dy: -54px; --delay: 0.01s;" />
+          <circle class="intro-splash-drop" cx="206" cy="78" r="3.6" opacity="0" style="--dx: 12px; --dy: -52px; --delay: 0.03s;" />
+          <circle class="intro-splash-drop" cx="242" cy="84" r="4.0" opacity="0" style="--dx: 28px; --dy: -46px; --delay: 0.02s;" />
+          <circle class="intro-splash-drop" cx="268" cy="96" r="3.5" opacity="0" style="--dx: 46px; --dy: -36px; --delay: 0.05s;" />
+
+          <circle class="intro-splash-drop" cx="84" cy="124" r="3.6" opacity="0" style="--dx: -48px; --dy: 32px; --delay: 0.03s;" />
+          <circle class="intro-splash-drop" cx="122" cy="138" r="4.0" opacity="0" style="--dx: -24px; --dy: 44px; --delay: 0.01s;" />
+          <circle class="intro-splash-drop" cx="164" cy="144" r="3.3" opacity="0" style="--dx: -8px; --dy: 50px; --delay: 0.04s;" />
+          <circle class="intro-splash-drop" cx="198" cy="144" r="3.7" opacity="0" style="--dx: 10px; --dy: 48px; --delay: 0.02s;" />
+          <circle class="intro-splash-drop" cx="238" cy="138" r="3.5" opacity="0" style="--dx: 26px; --dy: 42px; --delay: 0.05s;" />
+          <circle class="intro-splash-drop" cx="276" cy="124" r="4.1" opacity="0" style="--dx: 48px; --dy: 30px; --delay: 0.02s;" />
+        </g>
+      </g>
     </svg>
 
     <!-- Chugfinity-Titel, der von hinter der Kamera mittig ins Wasser platscht -->
@@ -1507,17 +1580,15 @@
           el.setAttribute('fill', palette.bubbleA);
         });
 
-        // Wasserkranz & Wasser-Saum um die Quietscheente in der Badewanne umfärben
-        document.querySelectorAll('.duck-ripple-shadow').forEach(function (el) {
-          el.setAttribute('fill', palette.front[2]);
+        // Intro-Platsch-Wellen & Tropfen an den aktuellen Geschmack anpassen
+        document.querySelectorAll('.intro-splash-tint').forEach(function (el) {
+          if (el.tagName && el.tagName.toLowerCase() === 'ellipse') {
+            el.setAttribute('stroke', palette.bubbleA);
+          } else {
+            el.setAttribute('fill', palette.bubbleA);
+          }
         });
-        document.querySelectorAll('.duck-ripple-line, .duck-lap-line').forEach(function (el) {
-          el.setAttribute('stroke', palette.bubbleA);
-        });
-        document.querySelectorAll('.duck-lap-fill').forEach(function (el) {
-          el.setAttribute('fill', palette.front[0]);
-        });
-        document.querySelectorAll('.duck-lap-highlight').forEach(function (el) {
+        document.querySelectorAll('.intro-splash-crest').forEach(function (el) {
           el.setAttribute('stroke', palette.bubbleB);
         });
 
@@ -2826,56 +2897,112 @@
         }
       }
 
-      // Kräftiges Platsch-Geräusch, wenn das Chugfinity-Logo ins Wasser fällt
+      // Realistisches Wasser-Platschen, wenn das Chugfinity-Logo ins Wasser eintaucht
       function playIntroSplashSound() {
         const ctx = ensureAudioContext();
         if (!ctx) return;
 
         try {
           const now = ctx.currentTime;
-          const dur = 0.42;
+          const dur = 0.62;
           const len = Math.floor(ctx.sampleRate * dur);
-          const buf = ctx.createBuffer(1, len, ctx.sampleRate);
-          const data = buf.getChannelData(0);
+
+          // Gemeinsamer Rausch-Puffer für mehrschichtiges Spritz- und Sprudelgeräusch
+          const noiseBuf = ctx.createBuffer(1, len, ctx.sampleRate);
+          const nData = noiseBuf.getChannelData(0);
           for (let i = 0; i < len; i++) {
-            data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (len * 0.22));
+            nData[i] = Math.random() * 2 - 1;
           }
 
-          const src = ctx.createBufferSource();
-          src.buffer = buf;
+          // 1. Kräftiger Wasser-Aufprall & Verdrängung (mittleres Bandpass-Rauschen, kein dumpfer Bass-Thump)
+          const bodySrc = ctx.createBufferSource();
+          bodySrc.buffer = noiseBuf;
 
-          const filter = ctx.createBiquadFilter();
-          filter.type = 'bandpass';
-          filter.frequency.setValueAtTime(1400, now);
-          filter.frequency.exponentialRampToValueAtTime(320, now + dur);
-          filter.Q.value = 1.1;
+          const bodyFilter = ctx.createBiquadFilter();
+          bodyFilter.type = 'bandpass';
+          bodyFilter.Q.value = 1.25;
+          bodyFilter.frequency.setValueAtTime(920, now);
+          bodyFilter.frequency.exponentialRampToValueAtTime(360, now + 0.24);
+          bodyFilter.frequency.exponentialRampToValueAtTime(640, now + 0.48);
 
-          const gain = ctx.createGain();
-          gain.gain.setValueAtTime(0.001, now);
-          gain.gain.linearRampToValueAtTime(0.45, now + 0.014);
-          gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+          const bodyGain = ctx.createGain();
+          bodyGain.gain.setValueAtTime(0.001, now);
+          bodyGain.gain.linearRampToValueAtTime(0.46, now + 0.018);
+          bodyGain.gain.exponentialRampToValueAtTime(0.14, now + 0.16);
+          bodyGain.gain.exponentialRampToValueAtTime(0.001, now + 0.52);
 
-          src.connect(filter);
-          filter.connect(gain);
-          gain.connect(ctx.destination);
-          src.start(now);
-          src.stop(now + dur + 0.02);
+          bodySrc.connect(bodyFilter);
+          bodyFilter.connect(bodyGain);
+          bodyGain.connect(ctx.destination);
+          bodySrc.start(now);
+          bodySrc.stop(now + 0.54);
 
-          // Tiefer Eintauch-"Plopp"
-          const osc = ctx.createOscillator();
-          osc.type = 'sine';
-          osc.frequency.setValueAtTime(190, now);
-          osc.frequency.exponentialRampToValueAtTime(68, now + 0.16);
+          // 2. Frisches, hochfrequentes Spritz- und Gischt-Zischen (weggeschleuderte Tropfen)
+          const spraySrc = ctx.createBufferSource();
+          spraySrc.buffer = noiseBuf;
 
-          const oscGain = ctx.createGain();
-          oscGain.gain.setValueAtTime(0.001, now);
-          oscGain.gain.linearRampToValueAtTime(0.38, now + 0.01);
-          oscGain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+          const sprayFilter = ctx.createBiquadFilter();
+          sprayFilter.type = 'highpass';
+          sprayFilter.frequency.setValueAtTime(1950, now);
+          sprayFilter.frequency.exponentialRampToValueAtTime(2800, now + 0.35);
 
-          osc.connect(oscGain);
-          oscGain.connect(ctx.destination);
-          osc.start(now);
-          osc.stop(now + 0.21);
+          const sprayGain = ctx.createGain();
+          sprayGain.gain.setValueAtTime(0.001, now + 0.008);
+          sprayGain.gain.linearRampToValueAtTime(0.32, now + 0.032);
+          sprayGain.gain.exponentialRampToValueAtTime(0.09, now + 0.22);
+          sprayGain.gain.exponentialRampToValueAtTime(0.001, now + 0.58);
+
+          spraySrc.connect(sprayFilter);
+          sprayFilter.connect(sprayGain);
+          sprayGain.connect(ctx.destination);
+          spraySrc.start(now + 0.005);
+          spraySrc.stop(now + 0.6);
+
+          // 3. Hohlraum-Blubb beim Eintauchen (typischer "Ploink"-Resonanz-Sweep nach oben)
+          const cavityOsc = ctx.createOscillator();
+          cavityOsc.type = 'sine';
+          cavityOsc.frequency.setValueAtTime(185, now + 0.015);
+          cavityOsc.frequency.exponentialRampToValueAtTime(540, now + 0.13);
+
+          const cavityGain = ctx.createGain();
+          cavityGain.gain.setValueAtTime(0.001, now + 0.015);
+          cavityGain.gain.linearRampToValueAtTime(0.26, now + 0.032);
+          cavityGain.gain.exponentialRampToValueAtTime(0.001, now + 0.145);
+
+          cavityOsc.connect(cavityGain);
+          cavityGain.connect(ctx.destination);
+          cavityOsc.start(now + 0.015);
+          cavityOsc.stop(now + 0.155);
+
+          // 4. Mehrere versetzte Nach-Blubber- und Tropfen-Plops beim Zurückfallen ins Wasser
+          const droplets = [
+            { delay: 0.06, dur: 0.065, f0: 420, f1: 920, peak: 0.15 },
+            { delay: 0.11, dur: 0.075, f0: 330, f1: 760, peak: 0.17 },
+            { delay: 0.17, dur: 0.060, f0: 560, f1: 1180, peak: 0.13 },
+            { delay: 0.23, dur: 0.080, f0: 290, f1: 680, peak: 0.14 },
+            { delay: 0.30, dur: 0.055, f0: 640, f1: 1320, peak: 0.10 },
+            { delay: 0.37, dur: 0.065, f0: 480, f1: 990, peak: 0.08 }
+          ];
+
+          for (let i = 0; i < droplets.length; i++) {
+            const d = droplets[i];
+            const t0 = now + d.delay;
+            const t1 = t0 + d.dur;
+            const osc = ctx.createOscillator();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(d.f0, t0);
+            osc.frequency.exponentialRampToValueAtTime(d.f1, t1);
+
+            const g = ctx.createGain();
+            g.gain.setValueAtTime(0.0008, t0);
+            g.gain.linearRampToValueAtTime(d.peak, t0 + d.dur * 0.25);
+            g.gain.exponentialRampToValueAtTime(0.0008, t1);
+
+            osc.connect(g);
+            g.connect(ctx.destination);
+            osc.start(t0);
+            osc.stop(t1 + 0.01);
+          }
         } catch (err) {
           // Ignorieren
         }
