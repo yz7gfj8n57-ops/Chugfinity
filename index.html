@@ -46,6 +46,24 @@
       animation: waveScrollRight 5.2s linear infinite;
     }
 
+    .wave-back-far {
+      animation: waveScrollLeft 7.4s linear infinite;
+    }
+
+    /* Sehr zurückhaltendes Wandern der inneren Lichtreflexe (GPU-schonend) */
+    @keyframes waterSheenDrift {
+      0%, 100% { transform: translateX(-3px); opacity: 0.62; }
+      50% { transform: translateX(4px); opacity: 0.92; }
+    }
+
+    .water-caustic-a {
+      animation: waterSheenDrift 6.4s ease-in-out infinite;
+    }
+
+    .water-caustic-b {
+      animation: waterSheenDrift 8.2s ease-in-out 1.8s infinite reverse;
+    }
+
     /* Kurzes Schwappen beim Einschenken */
     @keyframes waterSlosh {
       0% { transform: translateY(0) scaleY(1); }
@@ -658,6 +676,10 @@
       animation: menuWaveScrollRight 5.8s linear infinite;
     }
 
+    .menu-wave-back-far {
+      animation: menuWaveScrollLeft 8.6s linear infinite;
+    }
+
     /* Chugfinity-Titel-Animationen (nur auf der Start-/Menüseite sichtbar) */
     @keyframes chugWaterWave {
       0% { transform: translateX(0); }
@@ -1232,18 +1254,48 @@
             <stop offset="0%" stop-color="#7dd3fc" stop-opacity="0.72" />
             <stop offset="100%" stop-color="#0284c7" stop-opacity="0.82" />
           </linearGradient>
+          <linearGradient id="menuWaterMeniscusGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#ffffff" stop-opacity="0.40" />
+            <stop offset="40%" stop-color="#ffffff" stop-opacity="0.14" />
+            <stop offset="100%" stop-color="#ffffff" stop-opacity="0" />
+          </linearGradient>
+          <linearGradient id="menuWaterCausticGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#ffffff" stop-opacity="0.20" />
+            <stop offset="65%" stop-color="#ffffff" stop-opacity="0.06" />
+            <stop offset="100%" stop-color="#ffffff" stop-opacity="0" />
+          </linearGradient>
           <clipPath id="menu-cola-surface-clip">
             <rect x="-720" y="38" width="2160" height="1562" />
           </clipPath>
         </defs>
-        <path class="menu-wave-back" fill="url(#menuWaterBackGrad)"
+        <!-- Zweite, leicht versetzte Hintergrundwelle für sanfte Tiefenwirkung (dynamisch über Wassersäulen) -->
+        <path id="menu-wave-back-far" fill="url(#menuWaterBackGrad)" opacity="0.42"
+          d="M-720 10 Q-630 28 -540 10 T-360 10 T-180 10 T0 10 T180 10 T360 10 T540 10 T720 10 T900 10 T1080 10 T1260 10 T1440 10 L1440 1600 L-720 1600 Z" />
+        <path id="menu-wave-back" fill="url(#menuWaterBackGrad)"
           d="M-720 14 Q-630 -6 -540 14 T-360 14 T-180 14 T0 14 T180 14 T360 14 T540 14 T720 14 T900 14 T1080 14 T1260 14 T1440 14 L1440 1600 L-720 1600 Z" />
-        <g class="menu-wave-front">
-          <path fill="url(#menuWaterFrontGrad)"
+        <g id="menu-wave-front-group">
+          <path id="menu-wave-front-fill" fill="url(#menuWaterFrontGrad)"
             d="M-720 18 Q-630 38 -540 18 T-360 18 T-180 18 T0 18 T180 18 T360 18 T540 18 T720 18 T900 18 T1080 18 T1260 18 T1440 18 L1440 1600 L-720 1600 Z" />
-          <!-- Bier-Schaumkrone (bewegt sich in derselben Gruppe 100 % synchron mit der vorderen Welle) -->
-          <path class="flavor-only-beer" fill="none" stroke="#fefce8" stroke-width="20" stroke-linecap="round" opacity="0.98"
+          <!-- Weicher Oberflächen-Meniskus & feine Lichtkante im Soft-Clay-Look -->
+          <path id="menu-wave-meniscus" fill="url(#menuWaterMeniscusGrad)"
+            d="M-720 18 Q-630 38 -540 18 T-360 18 T-180 18 T0 18 T180 18 T360 18 T540 18 T720 18 T900 18 T1080 18 T1260 18 T1440 18 L1440 66 L-720 66 Z" />
+          <path id="menu-wave-meniscus-glow" fill="none" stroke="#ffffff" stroke-width="8.5" stroke-linecap="round" opacity="0.20" transform="translate(0, 3)"
             d="M-720 18 Q-630 38 -540 18 T-360 18 T-180 18 T0 18 T180 18 T360 18 T540 18 T720 18 T900 18 T1080 18 T1260 18 T1440 18" />
+          <path id="menu-wave-light-edge" fill="none" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round" opacity="0.65" transform="translate(0, 1)"
+            d="M-720 18 Q-630 38 -540 18 T-360 18 T-180 18 T0 18 T180 18 T360 18 T540 18 T720 18 T900 18 T1080 18 T1260 18 T1440 18" />
+          <!-- Bier-Schaumkrone (bewegt sich in derselben Gruppe 100 % synchron mit der vorderen Welle) -->
+          <path id="menu-wave-beer-foam" class="flavor-only-beer" fill="none" stroke="#fefce8" stroke-width="20" stroke-linecap="round" opacity="0.98"
+            d="M-720 18 Q-630 38 -540 18 T-360 18 T-180 18 T0 18 T180 18 T360 18 T540 18 T720 18 T900 18 T1080 18 T1260 18 T1440 18" />
+        </g>
+
+        <!-- Zurückhaltende innere Lichtreflexe -->
+        <g opacity="0.65">
+          <path class="water-caustic-a" fill="url(#menuWaterCausticGrad)"
+            d="M168 48 Q192 38 214 48 L194 350 Q176 364 158 346 Z" />
+          <path class="water-caustic-b" fill="url(#menuWaterCausticGrad)"
+            d="M412 56 Q436 46 458 56 L438 320 Q422 332 404 316 Z" />
+          <ellipse class="water-caustic-a" cx="310" cy="112" rx="64" ry="11" fill="#ffffff" fill-opacity="0.12" />
+          <ellipse class="water-caustic-b" cx="245" cy="184" rx="42" ry="8" fill="#ffffff" fill-opacity="0.10" />
         </g>
 
         <!-- Standard-Bläschen (Wasser, Bier, Cola – bei Orangensaft ausgeblendet) -->
@@ -1254,6 +1306,12 @@
           <circle class="bubble-4" cx="275" cy="390" r="2.8" fill="#ffffff" />
           <circle class="bubble-2" cx="385" cy="430" r="3.2" fill="#e0f2fe" />
           <circle class="bubble-1" cx="455" cy="360" r="2.6" fill="#ffffff" />
+          <g opacity="0.56">
+            <circle class="bubble-3" cx="178" cy="330" r="1.9" fill="#ffffff" />
+            <circle class="bubble-1" cx="352" cy="260" r="1.7" fill="#e0f2fe" />
+            <circle class="bubble-4" cx="482" cy="295" r="2.0" fill="#ffffff" />
+            <circle class="bubble-2" cx="248" cy="455" r="1.6" fill="#e0f2fe" />
+          </g>
         </g>
 
         <!-- Viele strikt senkrecht nach oben blubbernde Sprudel-Bläschen (nur bei Cola, weißlich-klar, strikt im Getränk) -->
@@ -1830,12 +1888,81 @@
       // Kipp-Physik-State (Smartphone-Neigungssensor, grundsätzlich aktiv)
       const MAX_TILT_DEG = 16; // Sanfter Begrenzer für alle Wasser- & Begleiter-Neigungen
       let targetTiltDeg = 0;
+      let prevTargetTiltDeg = 0;
       let currentTiltDeg = 0;
       let tiltVelocity = 0;
       let lastTiltTimestamp = 0;
       let tiltListenerAttached = false;
       let tiltPermissionPending = false;
       let tiltPermissionDenied = false;
+
+      // 2D-Feder-/Wellenmodell aus 41 verbundenen Wassersäulen (Gefäß & Menü)
+      const WATER_COL_COUNT = 41;
+      function createWaterWaveModel(config) {
+        return {
+          count: WATER_COL_COUNT,
+          minX: config.minX,
+          maxX: config.maxX,
+          extLeftX: config.extLeftX,
+          extRightX: config.extRightX,
+          bottomY: config.bottomY,
+          baseFrontY: config.baseFrontY,
+          baseBackY: config.baseBackY,
+          baseBackFarY: config.baseBackFarY,
+          meniscusDepth: config.meniscusDepth,
+          maxHeight: config.maxHeight,
+          ambientScale: config.ambientScale,
+          tension: config.tension,
+          coupling: config.coupling,
+          damping: config.damping,
+          viscosity: config.viscosity,
+          h: new Float32Array(WATER_COL_COUNT),
+          v: new Float32Array(WATER_COL_COUNT),
+          accel: new Float32Array(WATER_COL_COUNT),
+          renderFrontY: new Float32Array(WATER_COL_COUNT),
+          renderBackY: new Float32Array(WATER_COL_COUNT),
+          renderBackFarY: new Float32Array(WATER_COL_COUNT)
+        };
+      }
+
+      const vesselWaterWave = createWaterWaveModel({
+        minX: 58,
+        maxX: 182,
+        extLeftX: -80,
+        extRightX: 320,
+        bottomY: 360,
+        baseFrontY: 6,
+        baseBackY: 4,
+        baseBackFarY: 2,
+        meniscusDepth: 22,
+        maxHeight: 15,
+        ambientScale: 1.0,
+        tension: 34,
+        coupling: 390,
+        damping: 1.85,
+        viscosity: 11
+      });
+
+      const menuWaterWave = createWaterWaveModel({
+        minX: -120,
+        maxX: 760,
+        extLeftX: -720,
+        extRightX: 1440,
+        bottomY: 1600,
+        baseFrontY: 18,
+        baseBackY: 14,
+        baseBackFarY: 10,
+        meniscusDepth: 52,
+        maxHeight: 34,
+        ambientScale: 2.3,
+        tension: 26,
+        coupling: 310,
+        damping: 1.65,
+        viscosity: 10
+      });
+
+      let vesselWaveDom = null;
+      let menuWaveDom = null;
 
       /**
        * FUNKELNDES STERNENFELD FÜR DEN NACHTHIMMEL INITIALISIEREN
@@ -2360,7 +2487,203 @@
         }
       }
 
+      /**
+       * 2D-FEDER-/WELLENMODELL (41 GEKOPPELTE WASSERSÄULEN FÜR REALISTISCHES SCHWAPPEN)
+       */
+      function applyTiltSloshImpulse(model, tiltAcc, deltaTargetTilt, dt) {
+        const N = model.count;
+        const scale = model.ambientScale;
+        const accForce = Math.max(-95, Math.min(95, tiltAcc * 0.24)) * scale;
+        const deltaImpulse = Math.max(-28, Math.min(28, deltaTargetTilt * 2.1)) * scale;
+        if (Math.abs(accForce) < 0.02 && Math.abs(deltaImpulse) < 0.02) return;
+
+        for (let i = 0; i < N; i++) {
+          const normX = (i / (N - 1)) * 2 - 1;
+          const shape = Math.sin(normX * Math.PI * 0.5);
+          model.v[i] += shape * (accForce * dt - deltaImpulse);
+        }
+      }
+
+      function injectWaterWaveImpulse(model, centerNorm, strength, sloshBias) {
+        const N = model.count;
+        const centerIdx = centerNorm * (N - 1);
+        const sigma = 3.2;
+        let meanShift = 0;
+        const raw = new Float32Array(N);
+
+        for (let i = 0; i < N; i++) {
+          const d = (i - centerIdx) / sigma;
+          const g = Math.exp(-0.5 * d * d);
+          raw[i] = g * strength;
+          meanShift += raw[i];
+        }
+        meanShift /= N;
+
+        for (let i = 0; i < N; i++) {
+          const normX = (i / (N - 1)) * 2 - 1;
+          model.v[i] += (raw[i] - meanShift) + normX * (sloshBias || 0);
+        }
+      }
+
+      function stepWaterWaveModel(model, dt, timeSec) {
+        const N = model.count;
+        const h = model.h;
+        const v = model.v;
+        const accel = model.accel;
+        const maxH = model.maxHeight;
+        const maxV = maxH * 14;
+
+        // Festes Sub-Stepping (<= 1/120 s) für unbedingt stabile Wellengleichung
+        const maxSubDt = 1 / 120;
+        const steps = Math.max(1, Math.min(6, Math.ceil(dt / maxSubDt)));
+        const hStep = dt / steps;
+
+        for (let s = 0; s < steps; s++) {
+          for (let i = 0; i < N; i++) {
+            const hL = i > 0 ? h[i - 1] : h[i];
+            const hR = i < N - 1 ? h[i + 1] : h[i];
+            const vL = i > 0 ? v[i - 1] : v[i];
+            const vR = i < N - 1 ? v[i + 1] : v[i];
+            accel[i] =
+              -model.tension * h[i] -
+              model.damping * v[i] +
+              model.coupling * (hL + hR - 2 * h[i]) +
+              model.viscosity * (vL + vR - 2 * v[i]);
+          }
+          for (let i = 0; i < N; i++) {
+            let nextV = v[i] + accel[i] * hStep;
+            if (nextV > maxV) nextV = maxV;
+            else if (nextV < -maxV) nextV = -maxV;
+
+            let nextH = h[i] + nextV * hStep;
+            if (nextH > maxH) {
+              nextH = maxH;
+              if (nextV > 0) nextV *= -0.25;
+            } else if (nextH < -maxH) {
+              nextH = -maxH;
+              if (nextV < 0) nextV *= -0.25;
+            }
+
+            if (Math.abs(nextH) < 0.002 && Math.abs(nextV) < 0.002) {
+              nextH = 0;
+              nextV = 0;
+            }
+
+            v[i] = nextV;
+            h[i] = nextH;
+          }
+        }
+
+        // Glatte Oberflächen-Profile für Vorderwelle & beide versetzte Hintergrundwellen
+        const amb = model.ambientScale;
+        for (let i = 0; i < N; i++) {
+          const frac = i / (N - 1);
+          const phaseMain = frac * Math.PI * 3.2;
+
+          const ambFront =
+            Math.sin(phaseMain + timeSec * 2.15) * 1.55 * amb +
+            Math.cos(phaseMain * 0.62 - timeSec * 1.35) * 0.75 * amb;
+          const ambBack =
+            Math.sin(phaseMain * 0.9 - timeSec * 1.55 + 1.4) * 1.45 * amb +
+            Math.cos(phaseMain * 0.5 + timeSec * 1.05) * 0.65 * amb;
+          const ambBackFar =
+            Math.sin(phaseMain * 0.75 + timeSec * 1.05 + 2.8) * 1.25 * amb;
+
+          const idxLagBack = Math.max(0, Math.min(N - 1, i - 3));
+          const idxLagFar = Math.max(0, Math.min(N - 1, i + 3));
+
+          model.renderFrontY[i] = model.baseFrontY + h[i] + ambFront;
+          model.renderBackY[i] = model.baseBackY + h[idxLagBack] * 0.72 + ambBack;
+          model.renderBackFarY[i] = model.baseBackFarY + h[idxLagFar] * 0.46 + ambBackFar;
+        }
+      }
+
+      function buildWaterWaveCurve(model, yArr) {
+        const N = model.count;
+        const stepX = (model.maxX - model.minX) / (N - 1);
+        const yFirst = yArr[0];
+        const yLast = yArr[N - 1];
+
+        let d = `M${model.extLeftX.toFixed(1)} ${yFirst.toFixed(2)} L${model.minX.toFixed(1)} ${yFirst.toFixed(2)}`;
+        for (let i = 1; i < N - 1; i++) {
+          const xi = model.minX + i * stepX;
+          const yi = yArr[i];
+          const midX = xi + stepX * 0.5;
+          const midY = (yi + yArr[i + 1]) * 0.5;
+          d += ` Q${xi.toFixed(1)} ${yi.toFixed(2)} ${midX.toFixed(1)} ${midY.toFixed(2)}`;
+        }
+        d += ` L${model.maxX.toFixed(1)} ${yLast.toFixed(2)} L${model.extRightX.toFixed(1)} ${yLast.toFixed(2)}`;
+        return d;
+      }
+
+      function renderWaterWaveToDom(model, dom) {
+        if (!dom || !dom.frontFill) return;
+
+        const frontCurve = buildWaterWaveCurve(model, model.renderFrontY);
+        const backCurve = buildWaterWaveCurve(model, model.renderBackY);
+        const backFarCurve = buildWaterWaveCurve(model, model.renderBackFarY);
+
+        let maxFrontY = model.baseFrontY;
+        for (let i = 0; i < model.count; i++) {
+          if (model.renderFrontY[i] > maxFrontY) maxFrontY = model.renderFrontY[i];
+        }
+        const meniscusBottomY = maxFrontY + model.meniscusDepth;
+        const closeBottom = ` L${model.extRightX} ${model.bottomY} L${model.extLeftX} ${model.bottomY} Z`;
+
+        if (dom.backFar) dom.backFar.setAttribute('d', backFarCurve + closeBottom);
+        if (dom.back) dom.back.setAttribute('d', backCurve + closeBottom);
+        dom.frontFill.setAttribute('d', frontCurve + closeBottom);
+        if (dom.meniscus) {
+          dom.meniscus.setAttribute(
+            'd',
+            `${frontCurve} L${model.extRightX} ${meniscusBottomY.toFixed(1)} L${model.extLeftX} ${meniscusBottomY.toFixed(1)} Z`
+          );
+        }
+        if (dom.meniscusGlow) dom.meniscusGlow.setAttribute('d', frontCurve);
+        if (dom.lightEdge) dom.lightEdge.setAttribute('d', frontCurve);
+        if (dom.beerFoam) dom.beerFoam.setAttribute('d', frontCurve);
+      }
+
+      function cacheMenuWaterWaveElements() {
+        menuWaveDom = {
+          backFar: document.getElementById('menu-wave-back-far'),
+          back: document.getElementById('menu-wave-back'),
+          frontFill: document.getElementById('menu-wave-front-fill'),
+          meniscus: document.getElementById('menu-wave-meniscus'),
+          meniscusGlow: document.getElementById('menu-wave-meniscus-glow'),
+          lightEdge: document.getElementById('menu-wave-light-edge'),
+          beerFoam: document.getElementById('menu-wave-beer-foam')
+        };
+      }
+
+      function cacheVesselWaterWaveElements(vessel, animatePop) {
+        const halfSpan = Math.max(58, Math.min(126, (vessel && vessel.innerHalfWidth ? vessel.innerHalfWidth : 44) + 16));
+        vesselWaterWave.minX = 120 - halfSpan;
+        vesselWaterWave.maxX = 120 + halfSpan;
+        vesselWaterWave.h.fill(0);
+        vesselWaterWave.v.fill(0);
+        if (animatePop) {
+          injectWaterWaveImpulse(vesselWaterWave, 0.5, 28, 10);
+        }
+
+        const root = elVesselStage || document;
+        vesselWaveDom = {
+          waterTilt: root.querySelector('#water-tilt'),
+          backFar: root.querySelector('#water-wave-back-far'),
+          back: root.querySelector('#water-wave-back'),
+          frontFill: root.querySelector('#water-wave-front-fill'),
+          meniscus: root.querySelector('#water-wave-meniscus'),
+          meniscusGlow: root.querySelector('#water-wave-meniscus-glow'),
+          lightEdge: root.querySelector('#water-wave-light-edge'),
+          beerFoam: root.querySelector('#water-wave-beer-foam')
+        };
+
+        stepWaterWaveModel(vesselWaterWave, 0.016, performance.now() / 1000);
+        renderWaterWaveToDom(vesselWaterWave, vesselWaveDom);
+      }
+
       function initTiltPhysics() {
+        cacheMenuWaterWaveElements();
         try {
           if (typeof window.DeviceOrientationEvent !== 'undefined') {
             if (typeof window.DeviceOrientationEvent.requestPermission === 'function') {
@@ -2382,6 +2705,11 @@
         if (!lastTiltTimestamp) lastTiltTimestamp = timestamp;
         const dt = Math.min(0.05, (timestamp - lastTiltTimestamp) / 1000);
         lastTiltTimestamp = timestamp;
+        const timeSec = timestamp / 1000;
+
+        // Neigungsänderung für Links-Rechts-Schwappimpuls erfassen
+        const deltaTargetTilt = targetTiltDeg - prevTargetTiltDeg;
+        prevTargetTiltDeg = targetTiltDeg;
 
         // Weiche Feder-Dämpfer-Trägheit für natürliches Nachschwappen beim Kippen
         const stiffness = 36;
@@ -2405,13 +2733,30 @@
           tiltVelocity = 0;
         }
 
-        const waterTiltEl = document.getElementById('water-tilt');
+        const waterTiltEl = (vesselWaveDom && vesselWaveDom.waterTilt) || document.getElementById('water-tilt');
         if (waterTiltEl) {
           waterTiltEl.setAttribute('transform', `rotate(${currentTiltDeg.toFixed(2)}, 120, 6)`);
         }
 
-        if (elMenuWaterTilt && elMenuScreen && !elMenuScreen.classList.contains('hidden')) {
+        // 2D-Wassersäulen im aktiven Gefäß simulieren & zeichnen
+        applyTiltSloshImpulse(vesselWaterWave, acc, deltaTargetTilt, dt);
+        stepWaterWaveModel(vesselWaterWave, dt, timeSec);
+        if (vesselWaveDom && vesselWaveDom.frontFill) {
+          renderWaterWaveToDom(vesselWaterWave, vesselWaveDom);
+        }
+
+        const isMenuVisible = Boolean(
+          elMenuScreen &&
+          !elMenuScreen.classList.contains('is-hidden') &&
+          !elMenuScreen.classList.contains('hidden')
+        );
+        if (elMenuWaterTilt && isMenuVisible) {
           elMenuWaterTilt.style.transform = `rotate(${currentTiltDeg.toFixed(2)}deg)`;
+          applyTiltSloshImpulse(menuWaterWave, acc, deltaTargetTilt, dt);
+          stepWaterWaveModel(menuWaterWave, dt, timeSec);
+          if (menuWaveDom && menuWaveDom.frontFill) {
+            renderWaterWaveToDom(menuWaterWave, menuWaveDom);
+          }
         }
 
         requestAnimationFrame(animateTiltLoop);
@@ -3881,6 +4226,16 @@
                 <stop offset="0%" stop-color="#7dd3fc" stop-opacity="0.72" />
                 <stop offset="100%" stop-color="#0284c7" stop-opacity="0.82" />
               </linearGradient>
+              <linearGradient id="waterMeniscusGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#ffffff" stop-opacity="0.42" />
+                <stop offset="38%" stop-color="#ffffff" stop-opacity="0.16" />
+                <stop offset="100%" stop-color="#ffffff" stop-opacity="0" />
+              </linearGradient>
+              <linearGradient id="waterCausticGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#ffffff" stop-opacity="0.24" />
+                <stop offset="65%" stop-color="#ffffff" stop-opacity="0.08" />
+                <stop offset="100%" stop-color="#ffffff" stop-opacity="0" />
+              </linearGradient>
               <clipPath id="vessel-cola-surface-clip">
                 <rect x="-240" y="14" width="960" height="346" />
               </clipPath>
@@ -4079,14 +4434,34 @@
               <g id="water-group" class="water-group" pointer-events="none" style="transform: translateY(${surfaceY.toFixed(1)}px); opacity: ${initialOpacity};">
                 <g id="water-tilt" transform="rotate(${currentTiltDeg.toFixed(2)}, 120, 6)">
                   <g id="water-slosh">
-                    <path class="wave-back" fill="url(#waterBackGrad)"
-                      d="M-240 4 Q-210 -4 -180 4 T-120 4 T-60 4 T0 4 T60 4 T120 4 T180 4 T240 4 T300 4 T360 4 T420 4 T480 4 T540 4 T600 4 T660 4 T720 4 L720 360 L-240 360 Z" />
-                    <g class="wave-front">
-                      <path fill="url(#waterFrontGrad)"
-                        d="M-240 6 Q-210 14 -180 6 T-120 6 T-60 6 T0 6 T60 6 T120 6 T180 6 T240 6 T300 6 T360 6 T420 6 T480 6 T540 6 T600 6 T660 6 T720 6 L720 360 L-240 360 Z" />
+                    <!-- Zweite, leicht versetzte Hintergrundwelle für sanfte Tiefenwirkung (dynamisch über Wassersäulen) -->
+                    <path id="water-wave-back-far" fill="url(#waterBackGrad)" opacity="0.42"
+                      d="M-80 2 L320 2 L320 360 L-80 360 Z" />
+                    <path id="water-wave-back" fill="url(#waterBackGrad)"
+                      d="M-80 4 L320 4 L320 360 L-80 360 Z" />
+                    <g id="water-wave-front-group">
+                      <path id="water-wave-front-fill" fill="url(#waterFrontGrad)"
+                        d="M-80 6 L320 6 L320 360 L-80 360 Z" />
+                      <!-- Weicher Oberflächen-Meniskus & feine Lichtkante im Soft-Clay-Look -->
+                      <path id="water-wave-meniscus" fill="url(#waterMeniscusGrad)"
+                        d="M-80 6 L320 6 L320 28 L-80 28 Z" />
+                      <path id="water-wave-meniscus-glow" fill="none" stroke="#ffffff" stroke-width="4.2" stroke-linecap="round" opacity="0.22" transform="translate(0, 1.4)"
+                        d="M-80 6 L320 6" />
+                      <path id="water-wave-light-edge" fill="none" stroke="#ffffff" stroke-width="1.35" stroke-linecap="round" opacity="0.68" transform="translate(0, 0.5)"
+                        d="M-80 6 L320 6" />
                       <!-- Bier-Schaumkrone (bewegt sich in derselben Gruppe 100 % synchron mit der vorderen Welle) -->
-                      <path class="flavor-only-beer" fill="none" stroke="#fefce8" stroke-width="10" stroke-linecap="round" opacity="0.98"
-                        d="M-240 6 Q-210 14 -180 6 T-120 6 T-60 6 T0 6 T60 6 T120 6 T180 6 T240 6 T300 6 T360 6 T420 6 T480 6 T540 6 T600 6 T660 6 T720 6" />
+                      <path id="water-wave-beer-foam" class="flavor-only-beer" fill="none" stroke="#fefce8" stroke-width="10" stroke-linecap="round" opacity="0.98"
+                        d="M-80 6 L320 6" />
+                    </g>
+
+                    <!-- Zurückhaltende innere Lichtreflexe (Soft-Clay-Tiefe, GPU-schonend) -->
+                    <g opacity="0.72">
+                      <path class="water-caustic-a" fill="url(#waterCausticGrad)"
+                        d="M66 20 Q74 16 82 20 L74 138 Q68 144 62 136 Z" />
+                      <path class="water-caustic-b" fill="url(#waterCausticGrad)"
+                        d="M148 24 Q157 20 165 24 L156 128 Q150 134 144 126 Z" />
+                      <ellipse class="water-caustic-a" cx="116" cy="48" rx="22" ry="4.2" fill="#ffffff" fill-opacity="0.13" />
+                      <ellipse class="water-caustic-b" cx="94" cy="76" rx="14" ry="3.0" fill="#ffffff" fill-opacity="0.11" />
                     </g>
 
                     <!-- Standard-Bläschen (bei Orangensaft ausgeblendet) -->
@@ -4095,6 +4470,12 @@
                       <circle class="bubble-2" cx="128" cy="115" r="2.4" fill="#ffffff" />
                       <circle class="bubble-3" cx="144" cy="88" r="2.8" fill="#e0f2fe" />
                       <circle class="bubble-4" cx="110" cy="128" r="2.0" fill="#ffffff" />
+                      <g opacity="0.58">
+                        <circle class="bubble-3" cx="84" cy="118" r="1.4" fill="#ffffff" />
+                        <circle class="bubble-1" cx="118" cy="142" r="1.2" fill="#e0f2fe" />
+                        <circle class="bubble-4" cx="136" cy="106" r="1.5" fill="#ffffff" />
+                        <circle class="bubble-2" cx="154" cy="134" r="1.1" fill="#e0f2fe" />
+                      </g>
                     </g>
 
                     <!-- Viele strikt senkrecht nach oben blubbernde Sprudel-Bläschen (nur bei Cola, weißlich-klar, strikt im Getränk) -->
@@ -4135,6 +4516,7 @@
         `;
 
         currentRenderedVesselId = vessel.id;
+        cacheVesselWaterWaveElements(vessel, Boolean(animatePop));
         applyFlavor();
 
         if (vessel.id === 'aquarium') {
@@ -4161,7 +4543,27 @@
 
       // Hilfsfunktion: Berechnet die exakte Wellenhöhe & -neigung der vorderen Wasserwelle an Position x
       function getFrontWaveAt(x, timeSec) {
-        // wave-front bewegt sich -240px in 3.4s, Wellenlänge = 120px, Amplitude ~ 3.8px um y = +6
+        if (vesselWaterWave && vesselWaterWave.count > 1) {
+          const N = vesselWaterWave.count;
+          const spanX = vesselWaterWave.maxX - vesselWaterWave.minX;
+          const fIdx = Math.max(0, Math.min(N - 1, ((x - vesselWaterWave.minX) / spanX) * (N - 1)));
+          const i0 = Math.floor(fIdx);
+          const i1 = Math.min(N - 1, i0 + 1);
+          const frac = fIdx - i0;
+          const yVal =
+            vesselWaterWave.renderFrontY[i0] * (1 - frac) +
+            vesselWaterWave.renderFrontY[i1] * frac;
+          const iL = Math.max(0, i0 - 1);
+          const iR = Math.min(N - 1, i0 + 1);
+          const dx = Math.max(0.001, ((iR - iL) / (N - 1)) * spanX);
+          const dy = vesselWaterWave.renderFrontY[iR] - vesselWaterWave.renderFrontY[iL];
+          const slopeDeg = Math.max(-18, Math.min(18, (Math.atan2(dy, dx) * 180) / Math.PI));
+          return {
+            yOffset: yVal - vesselWaterWave.baseFrontY,
+            slopeAngle: slopeDeg
+          };
+        }
+        // Fallback-Formel
         const phase = ((x + (timeSec * 240) / 3.4) / 120) * Math.PI * 2;
         return {
           yOffset: Math.sin(phase) * 3.6,
@@ -5134,13 +5536,20 @@
        * 4 SEQUENZIELLE, REALISTISCHE SPRITZER-VARIANTEN (ORGANISCHE TROPFEN MIT GLANZLICHT, STRIKT GECLIPPT)
        */
       function triggerSloshAndSplash(vessel, surfaceY) {
-        // 1. Kurzes Schwappen der Wasseroberfläche
+        // 1. Kurzes Schwappen der Wasseroberfläche + realer Wellenimpuls auf das Wassersäulen-Modell
         const sloshEl = document.getElementById('water-slosh');
         if (sloshEl) {
           sloshEl.classList.remove('slosh-active');
           void sloshEl.offsetWidth;
           sloshEl.classList.add('slosh-active');
         }
+        const sloshDir = Math.random() < 0.5 ? 1 : -1;
+        injectWaterWaveImpulse(
+          vesselWaterWave,
+          0.5 + (Math.random() - 0.5) * 0.14,
+          72,
+          sloshDir * 14
+        );
 
         // Eiswürfel im Glas beim Einschenken kurz untertauchen lassen
         if (vessel.id === 'glas') {
@@ -5344,6 +5753,7 @@
         const fillRatio = getFillRatio(state.lifetimeTotal, vessel);
         const surfaceY = getSurfaceY(vessel, fillRatio);
 
+        const prevSurfaceY = currentSurfaceY;
         currentSurfaceY = surfaceY;
         currentFillRatio = fillRatio;
 
@@ -5376,6 +5786,9 @@
           if (waterGroup) {
             waterGroup.style.transform = `translateY(${surfaceY.toFixed(1)}px)`;
             waterGroup.style.opacity = fillRatio <= 0 ? '0' : '1';
+          }
+          if (Math.abs(surfaceY - prevSurfaceY) > 0.5 && surfaceY > prevSurfaceY) {
+            injectWaterWaveImpulse(vesselWaterWave, 0.5, -24, (Math.random() - 0.5) * 8);
           }
           if (vessel.id === 'aquarium') {
             updateAquariumPlants(surfaceY);
