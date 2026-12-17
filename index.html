@@ -892,6 +892,10 @@
       cursor: default !important;
       filter: grayscale(0.55) saturate(0.55) brightness(0.92);
     }
+
+    body:not([data-flavor="water"]) #aquarium-fish-canvas {
+      filter: grayscale(0.55) saturate(0.55) brightness(0.92);
+    }
   </style>
 </head>
 <body class="theme-day text-slate-800 h-[100dvh] w-full overflow-hidden flex flex-col items-center relative">
@@ -1798,6 +1802,18 @@
       let aquariumAnimFrameId = null;
       let lastAquariumTimestamp = 0;
       let currentAquariumSurfaceY = 237;
+      let aquariumFishCanvas = null;
+      let aquariumFishCtx = null;
+      let aquariumFishCanvasScale = 1;
+
+      // 8-Frame-Fisch-Sprite-Sheet (4 Spalten x 2 Zeilen) einmalig laden
+      const FISH_SPRITE_COLS = 4;
+      const FISH_SPRITE_ROWS = 2;
+      const FISH_SPRITE_FRAMES = FISH_SPRITE_COLS * FISH_SPRITE_ROWS;
+      const FISH_SPRITE_FRAME_MS = 120;
+      const fishSpriteImg = new Image();
+      let fishSpriteRowOffsets = null;
+      fishSpriteImg.src = './assets/fish-sprite.png';
 
       // Begleiter-Engine-State (Eiswürfel im Glas, Wasserball im Planschbecken, Quietscheente in der Badewanne)
       let companionAnimFrameId = null;
@@ -3826,6 +3842,8 @@
 
         // Aquarium-Fisch-Loop beim Gefäßwechsel sauber stoppen
         aquariumFish = [];
+        aquariumFishCanvas = null;
+        aquariumFishCtx = null;
         if (aquariumAnimFrameId) {
           cancelAnimationFrame(aquariumAnimFrameId);
           aquariumAnimFrameId = null;
@@ -4615,13 +4633,100 @@
         });
       }
 
+      function isFishSpriteReady() {
+        return Boolean(fishSpriteImg && fishSpriteImg.complete && fishSpriteImg.naturalWidth > 0);
+      }
+
+      function getFishSpriteRowOffsets() {
+        if (fishSpriteRowOffsets) return fishSpriteRowOffsets;
+        if (!isFishSpriteReady()) return [0, 0];
+
+        const frameW = fishSpriteImg.naturalWidth / FISH_SPRITE_COLS;
+        const frameH = fishSpriteImg.naturalHeight / FISH_SPRITE_ROWS;
+
+        if (fishSpriteImg.naturalWidth === 2336 && fishSpriteImg.naturalHeight === 1752) {
+          fishSpriteRowOffsets = [-0.139, 0.137];
+          return fishSpriteRowOffsets;
+        }
+
+        try {
+          const sampleScale = 0.25;
+          const sw = Math.max(4, Math.round(frameW * sampleScale));
+          const sh = Math.max(4, Math.round(frameH * sampleScale));
+          const off = document.createElement('canvas');
+          off.width = sw;
+          off.height = sh;
+          const octx = off.getContext('2d', { willReadFrequently: true });
+          if (!octx) {
+            fishSpriteRowOffsets = [0, 0];
+            return fishSpriteRowOffsets;
+          }
+          const offsets = [0, 0];
+          for (let row = 0; row < FISH_SPRITE_ROWS; row++) {
+            octx.clearRect(0, 0, sw, sh);
+            octx.drawImage(fishSpriteImg, 0, row * frameH, frameW, frameH, 0, 0, sw, sh);
+            const data = octx.getImageData(0, 0, sw, sh).data;
+            let minY = sh;
+            let maxY = -1;
+            for (let y = 0; y < sh; y++) {
+              for (let x = 0; x < sw; x++) {
+                if (data[(y * sw + x) * 4 + 3] > 16) {
+                  if (y < minY) minY = y;
+                  if (y > maxY) maxY = y;
+                }
+              }
+            }
+            if (maxY >= minY) {
+              offsets[row] = 0.5 - ((minY + maxY) * 0.5) / sh;
+            }
+          }
+          fishSpriteRowOffsets = offsets;
+        } catch (err) {
+          fishSpriteRowOffsets = [0, 0];
+        }
+        return fishSpriteRowOffsets;
+      }
+
       function initAquariumLife(surfaceY) {
         updateAquariumPlants(surfaceY);
 
-        const fishLayer = document.getElementById('aquarium-fish-layer');
+        const fishLayer = elVesselStage
+          ? elVesselStage.querySelector('#aquarium-fish-layer')
+          : document.getElementById('aquarium-fish-layer');
         if (!fishLayer) return;
 
         const svgNS = 'http://www.w3.org/2000/svg';
+        const existingFo = fishLayer.parentNode
+          ? fishLayer.parentNode.querySelector('#aquarium-fish-canvas-wrap')
+          : null;
+        if (existingFo) existingFo.remove();
+
+        const fo = document.createElementNS(svgNS, 'foreignObject');
+        fo.setAttribute('id', 'aquarium-fish-canvas-wrap');
+        fo.setAttribute('x', '34');
+        fo.setAttribute('y', '94');
+        fo.setAttribute('width', '172');
+        fo.setAttribute('height', '143');
+        fo.setAttribute('pointer-events', 'none');
+
+        const canvas = document.createElementNS('http://www.w3.org/1999/xhtml', 'canvas');
+        canvas.id = 'aquarium-fish-canvas';
+        aquariumFishCanvasScale = Math.min(4, Math.max(2, (window.devicePixelRatio || 1) * 1.5));
+        canvas.width = Math.round(172 * aquariumFishCanvasScale);
+        canvas.height = Math.round(143 * aquariumFishCanvasScale);
+        canvas.style.width = '172px';
+        canvas.style.height = '143px';
+        canvas.style.display = 'block';
+        canvas.style.background = 'transparent';
+        canvas.style.pointerEvents = 'none';
+
+        fo.appendChild(canvas);
+        if (fishLayer.parentNode) {
+          fishLayer.parentNode.insertBefore(fo, fishLayer);
+        }
+        aquariumFishCanvas = canvas;
+        aquariumFishCtx = canvas.getContext('2d');
+
         const minX = 48;
         const maxX = 192;
         const bottomLimitY = 217;
@@ -4728,16 +4833,24 @@
         aquariumFish = fishSpecs.map(function (spec, idx) {
           const g = document.createElementNS(svgNS, 'g');
           g.setAttribute('style', 'cursor: pointer;');
-          g.innerHTML = `<circle cx="0" cy="0" r="16" fill="transparent" /><g transform="scale(${spec.scale})">${spec.svg}</g>`;
+          g.innerHTML = `<circle cx="0" cy="0" r="16" fill="transparent" /><g class="fish-svg-fallback" transform="scale(${spec.scale})">${spec.svg}</g>`;
+
+          const fallbackEl = g.querySelector('.fish-svg-fallback');
+          if (fallbackEl && isFishSpriteReady()) {
+            fallbackEl.style.display = 'none';
+          }
 
           fishLayer.appendChild(g);
 
           const startX = minX + 18 + idx * 34;
           const startY = topLimitY + Math.random() * Math.max(4, bottomLimitY - topLimitY);
           const dir = idx % 2 === 0 ? 1 : -1;
+          const frameOffset = (idx * 2 + Math.floor(Math.random() * 2)) % FISH_SPRITE_FRAMES;
 
           const fishObj = {
             el: g,
+            fallbackEl: fallbackEl,
+            scale: spec.scale,
             x: startX,
             y: startY,
             vx: dir * (spec.speed * (0.8 + Math.random() * 0.4)),
@@ -4745,7 +4858,9 @@
             dir: dir,
             baseSpeed: spec.speed,
             turnTimer: 1.5 + Math.random() * 2.5,
-            dartTimer: 0
+            dartTimer: 0,
+            frameOffset: frameOffset,
+            lastFrameIndex: frameOffset
           };
 
           // Beim Antippen schwimmt der Fisch kurz schnell weg und beruhigt sich danach wieder
@@ -4782,9 +4897,41 @@
         const maxX = 192;
         const bottomLimitY = 219;
         const isDead = state.flavor !== 'water';
+        const spriteReady = isFishSpriteReady() && Boolean(aquariumFishCtx && aquariumFishCanvas);
+        const ctx = aquariumFishCtx;
+        let frameW = 0;
+        let frameH = 0;
+        let rowOffsets = [0, 0];
+
+        if (ctx && aquariumFishCanvas) {
+          ctx.setTransform(1, 0, 0, 1, 0, 0);
+          ctx.clearRect(0, 0, aquariumFishCanvas.width, aquariumFishCanvas.height);
+          if (spriteReady) {
+            ctx.setTransform(
+              aquariumFishCanvasScale,
+              0,
+              0,
+              aquariumFishCanvasScale,
+              -34 * aquariumFishCanvasScale,
+              -94 * aquariumFishCanvasScale
+            );
+            ctx.imageSmoothingEnabled = true;
+            ctx.imageSmoothingQuality = 'high';
+            frameW = fishSpriteImg.naturalWidth / FISH_SPRITE_COLS;
+            frameH = fishSpriteImg.naturalHeight / FISH_SPRITE_ROWS;
+            rowOffsets = getFishSpriteRowOffsets();
+          }
+        }
 
         for (let i = 0; i < aquariumFish.length; i++) {
           const f = aquariumFish[i];
+
+          if (f.fallbackEl) {
+            const wantedDisplay = spriteReady ? 'none' : '';
+            if (f.fallbackEl.style.display !== wantedDisplay) {
+              f.fallbackEl.style.display = wantedDisplay;
+            }
+          }
 
           // Bei Bier, Cola oder Orangensaft treiben die Fische mit dem Bauch nach oben direkt unter der Wasseroberfläche
           if (isDead) {
@@ -4793,11 +4940,40 @@
             const wave = getFrontWaveAt(f.x, timestamp / 1000);
             const surfaceLimitY = currentAquariumSurfaceY + getTiltedSurfaceDeltaY(f.x) + wave.yOffset * 0.6 + 8.5;
             const floatingY = Math.min(223, surfaceLimitY);
+            const deadAngleDeg = currentTiltDeg + wave.slopeAngle * 0.4 + (i % 2 === 0 ? -5 : 4);
             f.el.setAttribute('opacity', '0.92');
             f.el.setAttribute(
               'transform',
-              `translate(${f.x.toFixed(1)}, ${floatingY.toFixed(1)}) scale(${f.dir}, -1) rotate(${(currentTiltDeg + wave.slopeAngle * 0.4 + (i % 2 === 0 ? -5 : 4)).toFixed(1)})`
+              `translate(${f.x.toFixed(1)}, ${floatingY.toFixed(1)}) scale(${f.dir}, -1) rotate(${deadAngleDeg.toFixed(1)})`
             );
+            if (spriteReady) {
+              const frameIndex = f.lastFrameIndex % FISH_SPRITE_FRAMES;
+              const col = frameIndex % FISH_SPRITE_COLS;
+              const row = Math.floor(frameIndex / FISH_SPRITE_COLS);
+              const drawW = 32 * f.scale;
+              const drawH = drawW * (frameH / frameW);
+              ctx.save();
+              ctx.globalAlpha = 0.92;
+              ctx.translate(f.x, floatingY);
+              ctx.rotate((deadAngleDeg * Math.PI) / 180);
+              if (f.vx > 0) {
+                ctx.scale(-1, -1);
+              } else {
+                ctx.scale(1, -1);
+              }
+              ctx.drawImage(
+                fishSpriteImg,
+                col * frameW,
+                row * frameH,
+                frameW,
+                frameH,
+                -drawW / 2,
+                -drawH / 2 + rowOffsets[row] * drawH,
+                drawW,
+                drawH
+              );
+              ctx.restore();
+            }
             continue;
           }
 
@@ -4859,6 +5035,34 @@
             'transform',
             `translate(${f.x.toFixed(1)}, ${f.y.toFixed(1)}) scale(${f.dir}, 1)`
           );
+
+          if (spriteReady) {
+            const frameIndex = (Math.floor(timestamp / FISH_SPRITE_FRAME_MS) + f.frameOffset) % FISH_SPRITE_FRAMES;
+            f.lastFrameIndex = frameIndex;
+            const col = frameIndex % FISH_SPRITE_COLS;
+            const row = Math.floor(frameIndex / FISH_SPRITE_COLS);
+            const drawW = 32 * f.scale;
+            const drawH = drawW * (frameH / frameW);
+
+            ctx.save();
+            ctx.globalAlpha = 0.96;
+            ctx.translate(f.x, f.y);
+            if (f.vx > 0) {
+              ctx.scale(-1, 1);
+            }
+            ctx.drawImage(
+              fishSpriteImg,
+              col * frameW,
+              row * frameH,
+              frameW,
+              frameH,
+              -drawW / 2,
+              -drawH / 2 + rowOffsets[row] * drawH,
+              drawW,
+              drawH
+            );
+            ctx.restore();
+          }
         }
 
         aquariumAnimFrameId = requestAnimationFrame(animateAquariumLoop);
