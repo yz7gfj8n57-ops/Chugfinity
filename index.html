@@ -1910,11 +1910,16 @@
           baseBackFarY: config.baseBackFarY,
           meniscusDepth: config.meniscusDepth,
           maxHeight: config.maxHeight,
+          maxCombinedHeight: config.maxCombinedHeight,
           ambientScale: config.ambientScale,
+          widthFactor: 1.0,
           tension: config.tension,
           coupling: config.coupling,
           damping: config.damping,
           viscosity: config.viscosity,
+          // Träger Massen-Schwapp-Zustand (Pendel/Massenverschiebung -links .. +rechts)
+          sloshShift: 0,
+          sloshVel: 0,
           h: new Float32Array(WATER_COL_COUNT),
           v: new Float32Array(WATER_COL_COUNT),
           accel: new Float32Array(WATER_COL_COUNT),
@@ -1935,6 +1940,7 @@
         baseBackFarY: 2,
         meniscusDepth: 22,
         maxHeight: 15,
+        maxCombinedHeight: 28,
         ambientScale: 1.0,
         tension: 34,
         coupling: 390,
@@ -1953,6 +1959,7 @@
         baseBackFarY: 10,
         meniscusDepth: 52,
         maxHeight: 34,
+        maxCombinedHeight: 68,
         ambientScale: 2.3,
         tension: 26,
         coupling: 310,
@@ -2487,26 +2494,47 @@
       }
 
       /**
-       * 2D-FEDER-/WELLENMODELL (41 GEKOPPELTE WASSERSÄULEN FÜR REALISTISCHES SCHWAPPEN)
+       * 2D-FEDER-/WELLENMODELL (41 GEKOPPELTE WASSERSÄULEN + TRÄGER MASSEN-SCHWAPP-ZUSTAND)
        */
-      const TILT_DELTA_CLAMP = 2.5; // Max. Neigungsänderung pro Frame (Ausreißer-Schutz)
-      const TILT_DELTA_DEADZONE = 0.015; // Minimales Sensor-Rauschen ignorieren
-      const TILT_SLOSH_GAIN = 8.5; // Geschwindigkeitsimpuls (vy) pro Grad Neigungsänderung
+      const SLOSH_CONFIG = {
+        tiltDeltaClamp: 3.0,      // Max. Neigungsänderung pro Frame (Ausreißer-Schutz)
+        tiltDeadzone: 0.012,      // Minimales Sensor-Rauschen ignorieren
+        tiltStrength: 0.30,       // Schwapp-Stärke pro Grad Neigungsänderung
+        accStrength: 0.0085,      // Zusätzliche Trägheits-Anregung durch Kipp-Beschleunigung
+        stiffness: 20.0,          // Rückstellkraft / Trägheit (niedriger = schwerer & langsamer)
+        damping: 1.35,            // Dämpfung des Hin-und-Her-Schwappens (niedriger = mehr Nachschwinger)
+        maxShift: 1.25,           // Maximale seitliche Massenverlagerung (stabiler Begrenzer)
+        wallAmplitude: 21,        // Aufstau-Höhe am Gefäßrand in SVG-px bei Vollausschlag
+        reboundWaveStrength: 34,  // Stärke der zurücklaufenden Gegenwelle beim Rand-Umkehrpunkt
+        directEdgeKick: 4.2       // Sofortiger Rand-Impuls auf die Wassersäulen für direkte Reaktion
+      };
 
-      function applyTiltSloshImpulse(model, rawTiltDelta) {
-        const tiltDelta = Math.max(-TILT_DELTA_CLAMP, Math.min(TILT_DELTA_CLAMP, rawTiltDelta));
-        if (Math.abs(tiltDelta) < TILT_DELTA_DEADZONE) return;
+      function applyTiltSloshImpulse(model, rawTiltDelta, tiltAcc, dt) {
+        const tiltDelta = Math.max(-SLOSH_CONFIG.tiltDeltaClamp, Math.min(SLOSH_CONFIG.tiltDeltaClamp, rawTiltDelta));
+        const clampedAcc = Math.max(-140, Math.min(140, tiltAcc || 0));
+        const hasTiltDelta = Math.abs(tiltDelta) >= SLOSH_CONFIG.tiltDeadzone;
+        const hasAcc = Math.abs(clampedAcc) > 1.5;
+        if (!hasTiltDelta && !hasAcc) return;
 
-        const N = model.count;
-        const impulse = tiltDelta * TILT_SLOSH_GAIN * model.ambientScale;
+        // 1. Trägen Massen-Schwapp-Zustand anregen (Kippen nach rechts => tiltDelta < 0 => Masse nach rechts: +sloshVel)
+        if (hasTiltDelta) {
+          model.sloshVel -= tiltDelta * SLOSH_CONFIG.tiltStrength;
+        }
+        if (hasAcc) {
+          model.sloshVel -= clampedAcc * SLOSH_CONFIG.accStrength * dt;
+        }
 
-        for (let i = 0; i < N; i++) {
-          const normX = (i / (N - 1)) * 2 - 1; // -1 (links) .. +1 (rechts)
-          const sign = normX < 0 ? -1 : 1;
-          const absX = Math.abs(normX);
-          // Stärker an den Rändern, gegensätzlich links/rechts & volumenneutral um die Mitte
-          const edgeWeight = sign * (0.25 * absX + 0.45 * absX * absX + 0.30 * absX * absX * absX);
-          model.v[i] += edgeWeight * impulse;
+        // 2. Direkter, volumenneutraler Rand-Impuls auf die 41 Wassersäulen für sofortige Wellenbildung
+        if (hasTiltDelta) {
+          const N = model.count;
+          const edgeImpulse = tiltDelta * SLOSH_CONFIG.directEdgeKick * model.ambientScale;
+          for (let i = 0; i < N; i++) {
+            const normX = (i / (N - 1)) * 2 - 1; // -1 (links) .. +1 (rechts)
+            const sign = normX < 0 ? -1 : 1;
+            const absX = Math.abs(normX);
+            const edgeWeight = sign * (0.25 * absX + 0.45 * absX * absX + 0.30 * absX * absX * absX);
+            model.v[i] += edgeWeight * edgeImpulse;
+          }
         }
       }
 
@@ -2537,9 +2565,41 @@
         const v = model.v;
         const accel = model.accel;
         const maxH = model.maxHeight;
+        const maxCombinedH = model.maxCombinedHeight || maxH;
         const maxV = maxH * 14;
 
-        // Festes Sub-Stepping (<= 1/120 s) für unbedingt stabile Wellengleichung
+        // 1. Trägen Massen-Schwapp-Zustand (Massenverlagerung + Schwapp-Geschwindigkeit) integrieren
+        const prevSloshVel = model.sloshVel;
+        const sloshAcc = -SLOSH_CONFIG.stiffness * model.sloshShift - SLOSH_CONFIG.damping * model.sloshVel;
+        model.sloshVel += sloshAcc * dt;
+        model.sloshShift += model.sloshVel * dt;
+
+        // Stabiler Wand-Begrenzer (sanftes Zurückprallen statt Überschießen)
+        if (model.sloshShift > SLOSH_CONFIG.maxShift) {
+          model.sloshShift = SLOSH_CONFIG.maxShift;
+          if (model.sloshVel > 0) model.sloshVel *= -0.35;
+        } else if (model.sloshShift < -SLOSH_CONFIG.maxShift) {
+          model.sloshShift = -SLOSH_CONFIG.maxShift;
+          if (model.sloshVel < 0) model.sloshVel *= -0.35;
+        }
+
+        if (Math.abs(model.sloshShift) < 0.0015 && Math.abs(model.sloshVel) < 0.0015) {
+          model.sloshShift = 0;
+          model.sloshVel = 0;
+        }
+
+        // Umkehrpunkt am Rand erkannt -> Gegenwelle vom aufgestauten Rand zurücklaufen lassen
+        const hitRightPeak = prevSloshVel > 0 && model.sloshVel <= 0 && model.sloshShift > 0.22;
+        const hitLeftPeak = prevSloshVel < 0 && model.sloshVel >= 0 && model.sloshShift < -0.22;
+        if (hitRightPeak || hitLeftPeak) {
+          const wallStrength =
+            Math.min(1.15, Math.abs(model.sloshShift)) *
+            SLOSH_CONFIG.reboundWaveStrength *
+            model.ambientScale;
+          injectWaterWaveImpulse(model, hitRightPeak ? 0.88 : 0.12, -wallStrength, 0);
+        }
+
+        // 2. Festes Sub-Stepping (<= 1/120 s) für unbedingt stabile 41-Säulen-Wellengleichung
         const maxSubDt = 1 / 120;
         const steps = Math.max(1, Math.min(6, Math.ceil(dt / maxSubDt)));
         const hStep = dt / steps;
@@ -2580,12 +2640,26 @@
           }
         }
 
-        // Glatte Oberflächen-Profile für Vorderwelle & beide versetzte Hintergrundwellen
+        // 3. Massenverlagerung (Aufstau an den Rändern) + 41-Säulen-Wellen + sanfte Ruhebewegung kombinieren
         const amb = model.ambientScale;
+        const wallAmp = SLOSH_CONFIG.wallAmplitude * amb * (model.widthFactor || 1);
+        // Phasenverzögerte Massenverschiebung für natürliche 3D-Parallaxe der Hintergrundwellen
+        const sloshBack = model.sloshShift * 0.76 - model.sloshVel * 0.045;
+        const sloshFar = model.sloshShift * 0.54 - model.sloshVel * 0.075;
+
         for (let i = 0; i < N; i++) {
           const frac = i / (N - 1);
-          const phaseMain = frac * Math.PI * 3.2;
+          const normX = frac * 2 - 1; // -1 links .. +1 rechts
+          const sign = normX < 0 ? -1 : 1;
+          const absX = Math.abs(normX);
+          const pileupShape = sign * (0.50 * absX + 0.50 * absX * absX);
 
+          // sloshShift > 0 = Wassermasse rechts -> rechts nach oben (-y), links nach unten (+y)
+          const bulkFront = -pileupShape * model.sloshShift * wallAmp;
+          const bulkBack = -pileupShape * sloshBack * wallAmp;
+          const bulkFar = -pileupShape * sloshFar * wallAmp;
+
+          const phaseMain = frac * Math.PI * 3.2;
           const ambFront =
             Math.sin(phaseMain + timeSec * 2.15) * 1.55 * amb +
             Math.cos(phaseMain * 0.62 - timeSec * 1.35) * 0.75 * amb;
@@ -2598,9 +2672,13 @@
           const idxLagBack = Math.max(0, Math.min(N - 1, i - 3));
           const idxLagFar = Math.max(0, Math.min(N - 1, i + 3));
 
-          model.renderFrontY[i] = model.baseFrontY + h[i] + ambFront;
-          model.renderBackY[i] = model.baseBackY + h[idxLagBack] * 0.72 + ambBack;
-          model.renderBackFarY[i] = model.baseBackFarY + h[idxLagFar] * 0.46 + ambBackFar;
+          const frontDisp = Math.max(-maxCombinedH, Math.min(maxCombinedH, bulkFront + h[i]));
+          const backDisp = Math.max(-maxCombinedH, Math.min(maxCombinedH, bulkBack + h[idxLagBack] * 0.72));
+          const farDisp = Math.max(-maxCombinedH, Math.min(maxCombinedH, bulkFar + h[idxLagFar] * 0.46));
+
+          model.renderFrontY[i] = model.baseFrontY + frontDisp + ambFront;
+          model.renderBackY[i] = model.baseBackY + backDisp + ambBack;
+          model.renderBackFarY[i] = model.baseBackFarY + farDisp + ambBackFar;
         }
       }
 
@@ -2666,6 +2744,9 @@
         const halfSpan = Math.max(58, Math.min(126, (vessel && vessel.innerHalfWidth ? vessel.innerHalfWidth : 44) + 16));
         vesselWaterWave.minX = 120 - halfSpan;
         vesselWaterWave.maxX = 120 + halfSpan;
+        vesselWaterWave.widthFactor = Math.min(1.22, Math.max(0.88, halfSpan / 76));
+        vesselWaterWave.sloshShift = 0;
+        vesselWaterWave.sloshVel = 0;
         vesselWaterWave.h.fill(0);
         vesselWaterWave.v.fill(0);
         if (animatePop) {
@@ -2746,8 +2827,8 @@
           waterTiltEl.setAttribute('transform', `rotate(${currentTiltDeg.toFixed(2)}, 120, 6)`);
         }
 
-        // 2D-Wassersäulen im aktiven Gefäß simulieren & zeichnen
-        applyTiltSloshImpulse(vesselWaterWave, tiltDelta);
+        // 2D-Wassersäulen + trägen Massen-Schwapp im aktiven Gefäß simulieren & zeichnen
+        applyTiltSloshImpulse(vesselWaterWave, tiltDelta, acc, dt);
         stepWaterWaveModel(vesselWaterWave, dt, timeSec);
         if (vesselWaveDom && vesselWaveDom.frontFill) {
           renderWaterWaveToDom(vesselWaterWave, vesselWaveDom);
@@ -2760,7 +2841,7 @@
         );
         if (elMenuWaterTilt && isMenuVisible) {
           elMenuWaterTilt.style.transform = `rotate(${currentTiltDeg.toFixed(2)}deg)`;
-          applyTiltSloshImpulse(menuWaterWave, tiltDelta);
+          applyTiltSloshImpulse(menuWaterWave, tiltDelta, acc, dt);
           stepWaterWaveModel(menuWaterWave, dt, timeSec);
           if (menuWaveDom && menuWaveDom.frontFill) {
             renderWaterWaveToDom(menuWaterWave, menuWaveDom);
