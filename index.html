@@ -1822,6 +1822,11 @@
       let poolBall = null;
       let bathDuck = null;
 
+      // Eiswürfel-Grafik einmalig laden (Fallback auf SVG-Eiswürfel, solange nicht geladen)
+      const ICE_CUBE_IMAGE_SRC = './assets/ice-cube.png';
+      const iceCubeImg = new Image();
+      iceCubeImg.src = ICE_CUBE_IMAGE_SRC;
+
       // Kipp-Physik-State (Smartphone-Neigungssensor, grundsätzlich aktiv)
       const MAX_TILT_DEG = 16; // Sanfter Begrenzer für alle Wasser- & Begleiter-Neigungen
       let targetTiltDeg = 0;
@@ -4164,9 +4169,30 @@
         };
       }
 
+      function isIceCubeImageReady() {
+        return Boolean(iceCubeImg && iceCubeImg.complete && iceCubeImg.naturalWidth > 0);
+      }
+
+      function createIceCubeImageElement(svgNS, scale) {
+        const drawSize = 27 * scale;
+        const imgEl = document.createElementNS(svgNS, 'image');
+        imgEl.setAttribute('class', 'ice-img-graphic');
+        imgEl.setAttribute('href', ICE_CUBE_IMAGE_SRC);
+        imgEl.setAttributeNS('http://www.w3.org/1999/xlink', 'xlink:href', ICE_CUBE_IMAGE_SRC);
+        imgEl.setAttribute('x', (-drawSize / 2).toFixed(1));
+        imgEl.setAttribute('y', (-drawSize / 2).toFixed(1));
+        imgEl.setAttribute('width', drawSize.toFixed(1));
+        imgEl.setAttribute('height', drawSize.toFixed(1));
+        imgEl.setAttribute('preserveAspectRatio', 'xMidYMid meet');
+        imgEl.setAttribute('opacity', '0.88');
+        return imgEl;
+      }
+
       // 1. Realistische, facettierte Eiswürfel im ersten Glas
       function initGlassIceCubes(surfaceY, fillRatio) {
-        const layer = document.getElementById('glas-ice-layer');
+        const layer = elVesselStage
+          ? elVesselStage.querySelector('#glas-ice-layer')
+          : document.getElementById('glas-ice-layer');
         if (!layer) return;
 
         const svgNS = 'http://www.w3.org/2000/svg';
@@ -4175,11 +4201,12 @@
           { x: 120, scale: 1.04, baseRot: 12,  phase: 2.1 },
           { x: 141, scale: 0.88, baseRot: -9,  phase: 4.0 }
         ];
+        const iceImgReady = isIceCubeImageReady();
 
         glassIceCubes = specs.map(function (s) {
           const g = document.createElementNS(svgNS, 'g');
           g.innerHTML = `
-            <g transform="scale(${s.scale})">
+            <g class="ice-svg-fallback" transform="scale(${s.scale})">
               <!-- Zarter Unterwasser-Schimmer unter dem Eiswürfel -->
               <ellipse cx="0" cy="7.2" rx="7.5" ry="2.2" fill="#0369a1" opacity="0.18" />
               <!-- Leicht organisch abgeschmolzener 3D-Eiswürfelkörper -->
@@ -4204,11 +4231,21 @@
               <path d="M-5.8 -3.2 L-5.7 2.2" fill="none" stroke="#ffffff" stroke-width="1.05" stroke-linecap="round" opacity="0.72" />
             </g>
           `;
+          const fallbackEl = g.querySelector('.ice-svg-fallback');
+          let imgEl = null;
+          if (iceImgReady) {
+            imgEl = createIceCubeImageElement(svgNS, s.scale);
+            g.appendChild(imgEl);
+            if (fallbackEl) fallbackEl.style.display = 'none';
+          }
           g.setAttribute('opacity', fillRatio <= 0 ? '0' : '0.96');
           layer.appendChild(g);
 
           return {
             el: g,
+            fallbackEl: fallbackEl,
+            imgEl: imgEl,
+            scale: s.scale,
             homeX: s.x,
             x: s.x,
             vx: 0,
@@ -4452,10 +4489,32 @@
         if (currentRenderedVesselId === 'glas' && glassIceCubes.length > 0) {
           const isVisible = currentFillRatio > 0;
           const targetBaseY = currentSurfaceY + 7;
+          const iceImgReady = isIceCubeImageReady();
+          const svgNS = 'http://www.w3.org/2000/svg';
 
           for (let i = 0; i < glassIceCubes.length; i++) {
             const c = glassIceCubes[i];
             c.el.setAttribute('opacity', isVisible ? '0.96' : '0');
+
+            if (iceImgReady) {
+              if (!c.imgEl) {
+                c.imgEl = createIceCubeImageElement(svgNS, c.scale);
+                c.el.appendChild(c.imgEl);
+              }
+              if (c.fallbackEl && c.fallbackEl.style.display !== 'none') {
+                c.fallbackEl.style.display = 'none';
+              }
+              if (c.imgEl.style.display !== '') {
+                c.imgEl.style.display = '';
+              }
+            } else {
+              if (c.fallbackEl && c.fallbackEl.style.display !== '') {
+                c.fallbackEl.style.display = '';
+              }
+              if (c.imgEl && c.imgEl.style.display !== 'none') {
+                c.imgEl.style.display = 'none';
+              }
+            }
 
             // Sanft dem aktuellen Wasserstand folgen
             c.y += (targetBaseY - c.y) * Math.min(1, dt * 10);
@@ -4486,10 +4545,13 @@
             c.rotOffset += c.vRot * dt;
 
             const wave = getFrontWaveAt(c.x, t);
-            const swayX = Math.cos(t * 1.4 + c.phase) * 1.2;
+            const swayX = Math.cos(t * 1.25 + c.phase) * 1.8;
+            const bobY = Math.sin(t * 1.85 + c.phase) * 1.15;
+            const rockRot = Math.sin(t * 1.55 + c.phase * 1.3) * 3.8;
+            const moveTilt = Math.max(-8, Math.min(8, c.vx * 0.14));
             const tiltDeltaY = getTiltedSurfaceDeltaY(c.x);
-            const finalY = Math.min(225, c.y + tiltDeltaY + c.offsetY + wave.yOffset * 0.55);
-            const finalRot = c.baseRot + c.rotOffset + wave.slopeAngle * 0.65 + currentTiltDeg * 0.85;
+            const finalY = Math.min(225, c.y + tiltDeltaY + c.offsetY + wave.yOffset * 0.55 + bobY);
+            const finalRot = c.baseRot + c.rotOffset + rockRot + moveTilt + wave.slopeAngle * 0.65 + currentTiltDeg * 0.85;
 
             c.el.setAttribute(
               'transform',
