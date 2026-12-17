@@ -258,6 +258,17 @@
       transform: scale(0.92);
     }
 
+    /* Dezenter Tagesziel-Indikator in der Kopfzeile */
+    @keyframes goalSparklePop {
+      0% { transform: scale(0.6); opacity: 0; }
+      60% { transform: scale(1.15); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+
+    .goal-reached-badge {
+      animation: goalSparklePop 0.42s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+    }
+
     /* ============================================================
        APP-INTRO (SCHNELLER LADEBILDSCHIRM VOR DEM MENÜ)
        ============================================================ */
@@ -1041,9 +1052,14 @@
         0 ml
       </h1>
 
-      <p id="today-display" class="text-xs sm:text-sm font-semibold text-slate-500">
-        Heute: 0 / 6.000 ml
-      </p>
+      <div class="flex items-center justify-center gap-2 mt-0.5">
+        <p id="today-display" class="text-xs sm:text-sm font-semibold text-slate-500">
+          Heute: 0 / 6.000 ml
+        </p>
+        <span id="streak-badge" class="hidden inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-400/25 border border-amber-500/40 text-amber-800 dark:text-amber-300 text-[11px] font-extrabold tracking-tight" title="Tage in Folge mit mindestens 2.000 ml">
+          🔥 <span id="streak-count">1</span>d
+        </span>
+      </div>
     </header>
 
     <!-- 2. MITTELBEREICH: Hochwertiges 2D-SVG-Gefäß & Limit-Hinweis -->
@@ -1080,7 +1096,7 @@
         id="undo-btn"
         type="button"
         aria-label="Letzte Eingabe rückgängig machen"
-        title="Letzte 50 ml rückgängig machen"
+        title="Letzte 50 ml rückgängig machen (gedrückt halten zum Leeren des heutigen Tages)"
         class="w-14 h-14 rounded-full bg-white/65 hover:bg-white/95 active:scale-90 disabled:opacity-30 disabled:cursor-not-allowed border-2 border-slate-800/70 text-slate-800 flex items-center justify-center shadow-sm transition-all cursor-pointer focus:outline-none"
       >
         <svg xmlns="http://www.w3.org/2000/svg" class="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
@@ -1089,6 +1105,12 @@
         </svg>
       </button>
     </footer>
+
+    <!-- Dezenter Toast-Hinweis (z. B. bei Tagesziel-Erreichen oder Zurücksetzen) -->
+    <div id="app-toast" aria-live="polite" class="pointer-events-none fixed bottom-36 left-1/2 -translate-x-1/2 z-30 opacity-0 transition-all duration-300 translate-y-2">
+      <div id="app-toast-inner" class="bg-slate-900/85 text-white text-xs font-extrabold tracking-wide px-3.5 py-1.5 rounded-full shadow-lg backdrop-blur-[2px] whitespace-nowrap">
+      </div>
+    </div>
 
   </main>
 
@@ -1584,6 +1606,10 @@
       const elVesselProgress = document.getElementById('vessel-progress');
       const elTotalDisplay = document.getElementById('total-display');
       const elTodayDisplay = document.getElementById('today-display');
+      const elStreakBadge = document.getElementById('streak-badge');
+      const elStreakCount = document.getElementById('streak-count');
+      const elAppToast = document.getElementById('app-toast');
+      const elAppToastInner = document.getElementById('app-toast-inner');
       const elVesselStageWrap = document.getElementById('vessel-stage-wrap');
       const elVesselStage = document.getElementById('vessel-stage');
       const elLimitBanner = document.getElementById('limit-banner');
@@ -1638,8 +1664,13 @@
         currentDateKey: getTodayDateKey(),
         bucketMilestoneDone: false,
         flavor: 'water',
-        muted: false
+        muted: false,
+        streakDays: 0,
+        lastStreakDateKey: ''
       };
+
+      const DAILY_GOAL_FOR_STREAK_ML = 2000;
+      let toastTimeoutId = null;
 
       // Farb-Paletten für alle 4 Getränke-Skins (Menü & Gefäße)
       const FLAVORS = {
@@ -2514,18 +2545,50 @@
             if (typeof parsed.muted === 'boolean') {
               state.muted = parsed.muted;
             }
+            if (typeof parsed.streakDays === 'number' && parsed.streakDays >= 0) {
+              state.streakDays = parsed.streakDays;
+            }
+            if (typeof parsed.lastStreakDateKey === 'string') {
+              state.lastStreakDateKey = parsed.lastStreakDateKey;
+            }
           }
         } catch (err) {
           // Fallback auf In-Memory-State bei blockiertem localStorage
         }
 
-        // Tageswechsel beim Öffnen prüfen
+        // Tageswechsel beim Öffnen prüfen (inkl. Streak-Prüfung, falls gestern < 2.000 ml getrunken wurde)
         const realToday = getTodayDateKey();
         if (state.currentDateKey !== realToday) {
+          const yesterdayKey = getOffsetDateKey(-1);
+          if (state.lastStreakDateKey !== yesterdayKey && state.lastStreakDateKey !== realToday) {
+            state.streakDays = 0;
+            state.lastStreakDateKey = '';
+          }
           state.todayTotal = 0;
           state.currentDateKey = realToday;
           saveState();
         }
+      }
+
+      function getOffsetDateKey(dayOffset) {
+        const d = new Date();
+        d.setDate(d.getDate() + dayOffset);
+        const y = d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, '0');
+        const day = String(d.getDate()).padStart(2, '0');
+        return `${y}-${m}-${day}`;
+      }
+
+      function showAppToast(text) {
+        if (!elAppToast || !elAppToastInner) return;
+        elAppToastInner.textContent = text;
+        elAppToast.classList.remove('opacity-0', 'translate-y-2');
+        elAppToast.classList.add('opacity-100', 'translate-y-0');
+        if (toastTimeoutId) clearTimeout(toastTimeoutId);
+        toastTimeoutId = setTimeout(function () {
+          elAppToast.classList.remove('opacity-100', 'translate-y-0');
+          elAppToast.classList.add('opacity-0', 'translate-y-2');
+        }, 2100);
       }
 
       function saveState() {
@@ -5027,6 +5090,18 @@
           ? `Heute: ${formatMl(state.todayTotal)} ml (Limit AUS)`
           : `Heute: ${formatMl(state.todayTotal)} / ${formatMl(DAILY_LIMIT_ML)} ml`;
 
+        // Tages-Streak-Badge aktualisieren (ab 1 Tag sichtbar)
+        if (elStreakBadge && elStreakCount) {
+          if (state.streakDays > 0) {
+            elStreakCount.textContent = String(state.streakDays);
+            elStreakBadge.classList.remove('hidden');
+            elStreakBadge.classList.toggle('text-amber-300', document.body.classList.contains('theme-night'));
+            elStreakBadge.classList.toggle('text-amber-800', !document.body.classList.contains('theme-night'));
+          } else {
+            elStreakBadge.classList.add('hidden');
+          }
+        }
+
         // Gefäß neu rendern oder nur Wasserstand sanft anpassen
         if (currentRenderedVesselId !== vessel.id) {
           renderVesselSvg(vessel, fillRatio, Boolean(opts.vesselChanged));
@@ -5112,6 +5187,9 @@
           const prevMaxMl = idx === 0 ? 0 : VESSELS[idx - 1].maxMl;
           const isUnlocked = idx === 0 || state.lifetimeTotal > prevMaxMl || (idx === 5 && state.lifetimeTotal === 10000 && state.bucketMilestoneDone);
           const silhouettePaths = getVesselSilhouettePaths(v.id);
+          const popupText = idx === 0
+            ? 'ab Start<br />freigeschaltet'
+            : `trinke ${formatMl(prevMaxMl)} ml<br />Wasser`;
 
           let graphicMarkup = '';
           if (isUnlocked) {
@@ -5141,8 +5219,8 @@
               class="gallery-silhouette-btn relative bg-transparent border-0 p-1 flex items-center justify-center cursor-pointer focus:outline-none"
             >
               <div class="gallery-item-popup hidden absolute inset-0 z-30 pointer-events-none flex items-center justify-center">
-                <div class="gallery-item-popup-card bg-slate-600/50 backdrop-blur-[2px] text-white border-2 border-slate-800 rounded-xl px-2 py-1 text-[11px] font-extrabold leading-tight text-center shadow-md w-[94px]">
-                  trinke ${formatMl(v.maxMl)} ml<br />Wasser
+                <div class="gallery-item-popup-card bg-slate-600/50 backdrop-blur-[2px] text-white border-2 border-slate-800 rounded-xl px-1.5 py-1 text-[10px] font-extrabold leading-tight text-center shadow-md w-[96px] h-[42px] flex items-center justify-center">
+                  <span>${popupText}</span>
                 </div>
               </div>
               <div class="w-16 h-20 flex items-center justify-center pointer-events-none">
@@ -5379,6 +5457,7 @@
 
         const prevTotal = state.lifetimeTotal;
         const prevInfo = getVesselForTotal(prevTotal);
+        const prevToday = state.todayTotal;
         const allowedAdd = limitBypassed
           ? amountMl
           : Math.min(amountMl, DAILY_LIMIT_ML - state.todayTotal);
@@ -5387,6 +5466,28 @@
 
         state.lifetimeTotal += allowedAdd;
         state.todayTotal += allowedAdd;
+
+        // Tagesziel-Streak prüfen (ab 2.000 ml heute, nur auf aufeinanderfolgenden Tagen)
+        const justReachedDailyGoal =
+          prevToday < DAILY_GOAL_FOR_STREAK_ML &&
+          state.todayTotal >= DAILY_GOAL_FOR_STREAK_ML &&
+          state.lastStreakDateKey !== state.currentDateKey;
+
+        if (justReachedDailyGoal) {
+          const yesterdayKey = getOffsetDateKey(-1);
+          const isConsecutiveDay =
+            state.lastStreakDateKey === yesterdayKey ||
+            String(state.currentDateKey).startsWith('sim-');
+          state.streakDays = isConsecutiveDay ? (state.streakDays || 0) + 1 : 1;
+          state.lastStreakDateKey = state.currentDateKey;
+          if (elStreakBadge) {
+            elStreakBadge.classList.remove('goal-reached-badge');
+            void elStreakBadge.offsetWidth;
+            elStreakBadge.classList.add('goal-reached-badge');
+          }
+          showAppToast(`🎯 Tagesziel 2.000 ml erreicht! (${state.streakDays} ${state.streakDays === 1 ? 'Tag' : 'Tage'} in Folge)`);
+        }
+
         saveState();
 
         const crossedBucketMilestone =
@@ -5437,9 +5538,15 @@
         if (state.todayTotal < STEP_ML || state.lifetimeTotal < STEP_ML) return;
 
         const prevInfo = getVesselForTotal(state.lifetimeTotal);
+        const wasAboveDailyGoal = state.todayTotal >= DAILY_GOAL_FOR_STREAK_ML;
 
         state.lifetimeTotal = Math.max(0, state.lifetimeTotal - STEP_ML);
         state.todayTotal = Math.max(0, state.todayTotal - STEP_ML);
+
+        if (wasAboveDailyGoal && state.todayTotal < DAILY_GOAL_FOR_STREAK_ML && state.lastStreakDateKey === state.currentDateKey) {
+          state.streakDays = Math.max(0, (state.streakDays || 1) - 1);
+          state.lastStreakDateKey = state.streakDays > 0 ? getOffsetDateKey(-1) : '';
+        }
 
         if (state.lifetimeTotal < 10000) {
           state.bucketMilestoneDone = false;
@@ -5616,9 +5723,68 @@
         addWater(STEP_ML, true);
       });
 
+      // Gedrückt halten des 50-ml-Buttons schenkt nach kurzem Moment ein ganzes Glas (200 ml) auf einmal ein
+      let addHoldTimer = null;
+      let addHoldTriggered = false;
+
+      elAddBtn.addEventListener('pointerdown', function () {
+        addHoldTriggered = false;
+        if (elAddBtn.disabled || isMilestoneOpen) return;
+        addHoldTimer = setTimeout(function () {
+          addHoldTriggered = true;
+          elAddBtn.classList.add('is-pressed');
+          setTimeout(function () {
+            elAddBtn.classList.remove('is-pressed');
+          }, 140);
+          addWater(200, true);
+          showAppToast('🥤 +200 ml (ganzes Glas)');
+        }, 520);
+      });
+
+      function cancelAddHold() {
+        if (addHoldTimer) {
+          clearTimeout(addHoldTimer);
+          addHoldTimer = null;
+        }
+      }
+
+      elAddBtn.addEventListener('pointerup', cancelAddHold);
+      elAddBtn.addEventListener('pointerleave', cancelAddHold);
+      elAddBtn.addEventListener('pointercancel', cancelAddHold);
+      elAddBtn.addEventListener('click', function (e) {
+        if (addHoldTriggered) {
+          addHoldTriggered = false;
+          e.stopImmediatePropagation();
+        }
+      }, true);
+
       elUndoBtn.addEventListener('click', function () {
         undoWater();
       });
+
+      // Gefäß-Badge in der Kopfzeile antippen öffnet direkt die Gefäß-Übersicht
+      const elVesselBadge = document.querySelector('.vessel-badge');
+      if (elVesselBadge && elGalleryScreen && elMenuScreen) {
+        elVesselBadge.style.cursor = 'pointer';
+        elVesselBadge.title = 'Gefäß-Übersicht anzeigen';
+        elVesselBadge.addEventListener('click', function () {
+          if (isMilestoneOpen) return;
+          ensureAudioContext();
+          playWaterGlugSound(0.45);
+          triggerHaptic(12);
+          renderVesselGallery();
+          elMenuScreen.classList.remove('hidden');
+          elMenuScreen.classList.add('is-gallery-open');
+          requestAnimationFrame(function () {
+            elMenuScreen.classList.remove('is-hidden');
+          });
+          elGalleryScreen.classList.remove('hidden');
+          elGalleryScreen.classList.add('flex');
+          requestAnimationFrame(function () {
+            elGalleryScreen.classList.remove('is-hidden');
+          });
+        });
+      }
 
       // Debug-Leiste
       elDebugAdd6000.addEventListener('click', function () {
@@ -5627,6 +5793,11 @@
       });
 
       elDebugNextDay.addEventListener('click', function () {
+        // Wenn das Tagesziel heute (< 2.000 ml) nicht erreicht wurde, reißt die Streak am nächsten Tag
+        if (state.todayTotal < DAILY_GOAL_FOR_STREAK_ML) {
+          state.streakDays = 0;
+          state.lastStreakDateKey = '';
+        }
         state.todayTotal = 0;
         state.currentDateKey = 'sim-' + Date.now();
         saveState();
