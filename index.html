@@ -1888,7 +1888,6 @@
       // Kipp-Physik-State (Smartphone-Neigungssensor, grundsätzlich aktiv)
       const MAX_TILT_DEG = 16; // Sanfter Begrenzer für alle Wasser- & Begleiter-Neigungen
       let targetTiltDeg = 0;
-      let prevTargetTiltDeg = 0;
       let currentTiltDeg = 0;
       let tiltVelocity = 0;
       let lastTiltTimestamp = 0;
@@ -2490,17 +2489,24 @@
       /**
        * 2D-FEDER-/WELLENMODELL (41 GEKOPPELTE WASSERSÄULEN FÜR REALISTISCHES SCHWAPPEN)
        */
-      function applyTiltSloshImpulse(model, tiltAcc, deltaTargetTilt, dt) {
+      const TILT_DELTA_CLAMP = 2.5; // Max. Neigungsänderung pro Frame (Ausreißer-Schutz)
+      const TILT_DELTA_DEADZONE = 0.015; // Minimales Sensor-Rauschen ignorieren
+      const TILT_SLOSH_GAIN = 8.5; // Geschwindigkeitsimpuls (vy) pro Grad Neigungsänderung
+
+      function applyTiltSloshImpulse(model, rawTiltDelta) {
+        const tiltDelta = Math.max(-TILT_DELTA_CLAMP, Math.min(TILT_DELTA_CLAMP, rawTiltDelta));
+        if (Math.abs(tiltDelta) < TILT_DELTA_DEADZONE) return;
+
         const N = model.count;
-        const scale = model.ambientScale;
-        const accForce = Math.max(-95, Math.min(95, tiltAcc * 0.24)) * scale;
-        const deltaImpulse = Math.max(-28, Math.min(28, deltaTargetTilt * 2.1)) * scale;
-        if (Math.abs(accForce) < 0.02 && Math.abs(deltaImpulse) < 0.02) return;
+        const impulse = tiltDelta * TILT_SLOSH_GAIN * model.ambientScale;
 
         for (let i = 0; i < N; i++) {
-          const normX = (i / (N - 1)) * 2 - 1;
-          const shape = Math.sin(normX * Math.PI * 0.5);
-          model.v[i] += shape * (accForce * dt - deltaImpulse);
+          const normX = (i / (N - 1)) * 2 - 1; // -1 (links) .. +1 (rechts)
+          const sign = normX < 0 ? -1 : 1;
+          const absX = Math.abs(normX);
+          // Stärker an den Rändern, gegensätzlich links/rechts & volumenneutral um die Mitte
+          const edgeWeight = sign * (0.25 * absX + 0.45 * absX * absX + 0.30 * absX * absX * absX);
+          model.v[i] += edgeWeight * impulse;
         }
       }
 
@@ -2707,9 +2713,8 @@
         lastTiltTimestamp = timestamp;
         const timeSec = timestamp / 1000;
 
-        // Neigungsänderung für Links-Rechts-Schwappimpuls erfassen
-        const deltaTargetTilt = targetTiltDeg - prevTargetTiltDeg;
-        prevTargetTiltDeg = targetTiltDeg;
+        // Vorherigen Neigungswinkel für die Änderungsrate pro Frame sichern
+        const prevTiltDeg = currentTiltDeg;
 
         // Weiche Feder-Dämpfer-Trägheit für natürliches Nachschwappen beim Kippen
         const stiffness = 36;
@@ -2733,13 +2738,16 @@
           tiltVelocity = 0;
         }
 
+        // Änderungsrate der Neigung pro Frame -> spürbarer Links-Rechts-Schwappimpuls
+        const tiltDelta = currentTiltDeg - prevTiltDeg;
+
         const waterTiltEl = (vesselWaveDom && vesselWaveDom.waterTilt) || document.getElementById('water-tilt');
         if (waterTiltEl) {
           waterTiltEl.setAttribute('transform', `rotate(${currentTiltDeg.toFixed(2)}, 120, 6)`);
         }
 
         // 2D-Wassersäulen im aktiven Gefäß simulieren & zeichnen
-        applyTiltSloshImpulse(vesselWaterWave, acc, deltaTargetTilt, dt);
+        applyTiltSloshImpulse(vesselWaterWave, tiltDelta);
         stepWaterWaveModel(vesselWaterWave, dt, timeSec);
         if (vesselWaveDom && vesselWaveDom.frontFill) {
           renderWaterWaveToDom(vesselWaterWave, vesselWaveDom);
@@ -2752,7 +2760,7 @@
         );
         if (elMenuWaterTilt && isMenuVisible) {
           elMenuWaterTilt.style.transform = `rotate(${currentTiltDeg.toFixed(2)}deg)`;
-          applyTiltSloshImpulse(menuWaterWave, acc, deltaTargetTilt, dt);
+          applyTiltSloshImpulse(menuWaterWave, tiltDelta);
           stepWaterWaveModel(menuWaterWave, dt, timeSec);
           if (menuWaveDom && menuWaveDom.frontFill) {
             renderWaterWaveToDom(menuWaterWave, menuWaveDom);
