@@ -1939,8 +1939,8 @@
         baseBackY: 4,
         baseBackFarY: 2,
         meniscusDepth: 22,
-        maxHeight: 15,
-        maxCombinedHeight: 28,
+        maxHeight: 18,
+        maxCombinedHeight: 24,
         ambientScale: 1.0,
         tension: 34,
         coupling: 390,
@@ -1958,8 +1958,8 @@
         baseBackY: 14,
         baseBackFarY: 10,
         meniscusDepth: 52,
-        maxHeight: 34,
-        maxCombinedHeight: 68,
+        maxHeight: 42,
+        maxCombinedHeight: 56,
         ambientScale: 2.3,
         tension: 26,
         coupling: 310,
@@ -2494,47 +2494,71 @@
       }
 
       /**
-       * 2D-FEDER-/WELLENMODELL (41 GEKOPPELTE WASSERSÄULEN + TRÄGER MASSEN-SCHWAPP-ZUSTAND)
+       * 2D-FEDER-/WELLENMODELL (41 GEKOPPELTE WASSERSÄULEN + DYNAMISCHE SCHWAPPWELLEN-KOPPLUNG)
        */
       const SLOSH_CONFIG = {
         tiltDeltaClamp: 3.0,      // Max. Neigungsänderung pro Frame (Ausreißer-Schutz)
         tiltDeadzone: 0.012,      // Minimales Sensor-Rauschen ignorieren
-        tiltStrength: 0.30,       // Schwapp-Stärke pro Grad Neigungsänderung
-        accStrength: 0.0085,      // Zusätzliche Trägheits-Anregung durch Kipp-Beschleunigung
-        stiffness: 20.0,          // Rückstellkraft / Trägheit (niedriger = schwerer & langsamer)
-        damping: 1.35,            // Dämpfung des Hin-und-Her-Schwappens (niedriger = mehr Nachschwinger)
-        maxShift: 1.25,           // Maximale seitliche Massenverlagerung (stabiler Begrenzer)
-        wallAmplitude: 21,        // Aufstau-Höhe am Gefäßrand in SVG-px bei Vollausschlag
-        reboundWaveStrength: 34,  // Stärke der zurücklaufenden Gegenwelle beim Rand-Umkehrpunkt
-        directEdgeKick: 4.2       // Sofortiger Rand-Impuls auf die Wassersäulen für direkte Reaktion
+        tiltStrength: 0.10,       // Stark reduzierter Neigungs-Offset (kein starres Schrägstellen)
+        stiffness: 20.0,          // Rückstellkraft des dezenten Massen-Offsets
+        damping: 1.55,            // Dämpfung des dezenten Massen-Offsets
+        maxShift: 0.75,           // Begrenzung des dezenten Massen-Offsets
+        wallAmplitude: 4.5,       // Reduzierte statische/träge Schräge (vorher 21 px)
+        reboundWaveStrength: 22,  // Sanfte sekundäre Reflexionswelle am Umkehrpunkt
+        waveDeltaGain: 12.0,      // Laufende Schwappwelle (vy-Impuls) pro Grad tiltDelta
+        waveVelGain: 0.40,        // Zusätzlicher vy-Impuls durch Schwenk-Geschwindigkeit (tiltVelocity)
+        maxWaveImpulse: 48        // Stabiler Begrenzer pro Frame für den Wellen-Impuls
       };
 
-      function applyTiltSloshImpulse(model, rawTiltDelta, tiltAcc, dt) {
+      function applyTiltSloshImpulse(model, rawTiltDelta, tiltVel, dt) {
         const tiltDelta = Math.max(-SLOSH_CONFIG.tiltDeltaClamp, Math.min(SLOSH_CONFIG.tiltDeltaClamp, rawTiltDelta));
-        const clampedAcc = Math.max(-140, Math.min(140, tiltAcc || 0));
+        const clampedVel = Math.max(-90, Math.min(90, tiltVel || 0));
         const hasTiltDelta = Math.abs(tiltDelta) >= SLOSH_CONFIG.tiltDeadzone;
-        const hasAcc = Math.abs(clampedAcc) > 1.5;
-        if (!hasTiltDelta && !hasAcc) return;
+        const hasVel = Math.abs(clampedVel) > 2.0;
+        if (!hasTiltDelta && !hasVel) return;
 
-        // 1. Trägen Massen-Schwapp-Zustand anregen (Kippen nach rechts => tiltDelta < 0 => Masse nach rechts: +sloshVel)
+        // 1. Stark reduzierter, dezenter Massen-Offset (dominiert nicht mehr als starre Schräge)
         if (hasTiltDelta) {
           model.sloshVel -= tiltDelta * SLOSH_CONFIG.tiltStrength;
         }
-        if (hasAcc) {
-          model.sloshVel -= clampedAcc * SLOSH_CONFIG.accStrength * dt;
-        }
 
-        // 2. Direkter, volumenneutraler Rand-Impuls auf die 41 Wassersäulen für sofortige Wellenbildung
-        if (hasTiltDelta) {
-          const N = model.count;
-          const edgeImpulse = tiltDelta * SLOSH_CONFIG.directEdgeKick * model.ambientScale;
-          for (let i = 0; i < N; i++) {
-            const normX = (i / (N - 1)) * 2 - 1; // -1 (links) .. +1 (rechts)
-            const sign = normX < 0 ? -1 : 1;
-            const absX = Math.abs(normX);
-            const edgeWeight = sign * (0.25 * absX + 0.45 * absX * absX + 0.30 * absX * absX * absX);
-            model.v[i] += edgeWeight * edgeImpulse;
-          }
+        // 2. Laufenden Wellen-Impuls (vy) aus tiltDelta + Schwenk-Geschwindigkeit einspeisen
+        // Kippen/Schwenken nach rechts => tiltDelta < 0 => Wellenkamm startet nahe der rechten Wand (dir = +1)
+        const combinedDrive =
+          (hasTiltDelta ? tiltDelta * SLOSH_CONFIG.waveDeltaGain : 0) +
+          (hasVel ? clampedVel * SLOSH_CONFIG.waveVelGain * dt : 0);
+        if (Math.abs(combinedDrive) < 0.05) return;
+
+        const N = model.count;
+        const dir = combinedDrive < 0 ? 1 : -1; // +1 = rechte Wand, -1 = linke Wand
+        const strength = Math.min(SLOSH_CONFIG.maxWaveImpulse, Math.abs(combinedDrive)) * model.ambientScale;
+
+        // Lokalisiertes, räumlich Richtung Ziel-Wand gewichtetes Wellenpaket (volumenneutral)
+        const crestCenter = dir > 0 ? 0.86 : 0.14;
+        const troughCenter = dir > 0 ? 0.54 : 0.46;
+        const crestSigma = 0.13;
+        const troughSigma = 0.22;
+
+        const raw = new Float32Array(N);
+        let mean = 0;
+        for (let i = 0; i < N; i++) {
+          const frac = i / (N - 1); // 0 (links) .. 1 (rechts)
+          // Leicht stärkere Gewichtung Richtung Wand, in die geschwenkt wird
+          const dirWeight = dir > 0 ? (0.35 + 0.65 * frac) : (1.0 - 0.65 * frac);
+          const dCrest = (frac - crestCenter) / crestSigma;
+          const dTrough = (frac - troughCenter) / troughSigma;
+          // Aufwärts-Kamm (-vy) an der Ziel-Wand + Nachlauf-Tal (+vy) Richtung Mitte -> echte laufende Welle
+          const val =
+            (-Math.exp(-0.5 * dCrest * dCrest) * 1.15 + Math.exp(-0.5 * dTrough * dTrough) * 0.45) *
+            dirWeight *
+            strength;
+          raw[i] = val;
+          mean += val;
+        }
+        mean /= N;
+
+        for (let i = 0; i < N; i++) {
+          model.v[i] += raw[i] - mean;
         }
       }
 
@@ -2827,8 +2851,8 @@
           waterTiltEl.setAttribute('transform', `rotate(${currentTiltDeg.toFixed(2)}, 120, 6)`);
         }
 
-        // 2D-Wassersäulen + trägen Massen-Schwapp im aktiven Gefäß simulieren & zeichnen
-        applyTiltSloshImpulse(vesselWaterWave, tiltDelta, acc, dt);
+        // 2D-Wassersäulen + dynamische Schwappwellen-Kopplung im aktiven Gefäß simulieren & zeichnen
+        applyTiltSloshImpulse(vesselWaterWave, tiltDelta, tiltVelocity, dt);
         stepWaterWaveModel(vesselWaterWave, dt, timeSec);
         if (vesselWaveDom && vesselWaveDom.frontFill) {
           renderWaterWaveToDom(vesselWaterWave, vesselWaveDom);
@@ -2841,7 +2865,7 @@
         );
         if (elMenuWaterTilt && isMenuVisible) {
           elMenuWaterTilt.style.transform = `rotate(${currentTiltDeg.toFixed(2)}deg)`;
-          applyTiltSloshImpulse(menuWaterWave, tiltDelta, acc, dt);
+          applyTiltSloshImpulse(menuWaterWave, tiltDelta, tiltVelocity, dt);
           stepWaterWaveModel(menuWaterWave, dt, timeSec);
           if (menuWaveDom && menuWaveDom.frontFill) {
             renderWaterWaveToDom(menuWaterWave, menuWaveDom);
