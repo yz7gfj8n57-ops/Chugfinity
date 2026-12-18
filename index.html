@@ -1864,14 +1864,62 @@
       let aquariumFishCtx = null;
       let aquariumFishCanvasScale = 1;
 
-      // 8-Frame-Fisch-Sprite-Sheet (4 Spalten x 2 Zeilen) einmalig laden
+      // 8-Frame-Fisch-Sprite-Sheets (4 Spalten x 2 Zeilen) einmalig laden
       const FISH_SPRITE_COLS = 4;
       const FISH_SPRITE_ROWS = 2;
       const FISH_SPRITE_FRAMES = FISH_SPRITE_COLS * FISH_SPRITE_ROWS;
       const FISH_SPRITE_FRAME_MS = 120;
-      const fishSpriteImg = new Image();
-      let fishSpriteRowOffsets = null;
-      fishSpriteImg.src = './assets/fish-sprite.png';
+      const FISH_SPRITE_KO_FRAME = 0; // Ruhiger neutraler Frame im K.O.-Zustand (kein Paddeln/Blasen)
+      const FISH_SPRITE_CONFIGS = {
+        classic: {
+          src: './assets/fish-sprite.png',
+          defaultRowOffsets: [-0.139, 0.137],
+          koEye: {
+            mx: -0.220, my: 0.132, mr: 0.074,
+            fx: -0.382, fy: 0.118, frx: 0.024, fry: 0.039, ftilt: 0.18,
+            fillLight: '#f8b058', fillEdge: '#df7e2c', stroke: '#4b200c'
+          }
+        },
+        puffer: {
+          src: './assets/fish-puffer.png',
+          defaultRowOffsets: [-0.006, -0.006],
+          koEye: {
+            mx: -0.160, my: -0.044, mr: 0.075,
+            fx: -0.338, fy: -0.055, frx: 0.029, fry: 0.049, ftilt: 0.15,
+            fillLight: '#fce27e', fillEdge: '#e2a332', stroke: '#4e2e0a'
+          }
+        },
+        doctor: {
+          src: './assets/fish-doctor.png',
+          defaultRowOffsets: [-0.009, -0.014],
+          koEye: {
+            mx: -0.220, my: -0.018, mr: 0.071,
+            fx: -0.377, fy: -0.045, frx: 0.026, fry: 0.046, ftilt: 0.18,
+            fillLight: '#5ea4fc', fillEdge: '#2a68d8', stroke: '#142754'
+          }
+        },
+        clown: {
+          src: './assets/fish-clown.png',
+          defaultRowOffsets: [-0.006, -0.011],
+          koEye: {
+            mx: -0.222, my: -0.014, mr: 0.069,
+            fx: -0.371, fy: -0.036, frx: 0.025, fry: 0.044, ftilt: 0.18,
+            fillLight: '#fca04a', fillEdge: '#dc6a1e', stroke: '#4a1c0a'
+          }
+        }
+      };
+      const fishSprites = {};
+      Object.keys(FISH_SPRITE_CONFIGS).forEach(function (key) {
+        const cfg = FISH_SPRITE_CONFIGS[key];
+        const img = new Image();
+        img.src = cfg.src;
+        fishSprites[key] = {
+          img: img,
+          defaultRowOffsets: cfg.defaultRowOffsets,
+          koEye: cfg.koEye,
+          rowOffsets: null
+        };
+      });
 
       // Begleiter-Engine-State (Eiswürfel im Glas, Wasserball im Planschbecken, Quietscheente in der Badewanne)
       let companionAnimFrameId = null;
@@ -5210,20 +5258,24 @@
         });
       }
 
-      function isFishSpriteReady() {
-        return Boolean(fishSpriteImg && fishSpriteImg.complete && fishSpriteImg.naturalWidth > 0);
+      function isFishSpriteReady(spriteKey) {
+        const sheet = fishSprites[spriteKey];
+        return Boolean(sheet && sheet.img && sheet.img.complete && sheet.img.naturalWidth > 0);
       }
 
-      function getFishSpriteRowOffsets() {
-        if (fishSpriteRowOffsets) return fishSpriteRowOffsets;
-        if (!isFishSpriteReady()) return [0, 0];
+      function getFishSpriteRowOffsets(spriteKey) {
+        const sheet = fishSprites[spriteKey];
+        if (!sheet) return [0, 0];
+        if (sheet.rowOffsets) return sheet.rowOffsets;
+        if (!isFishSpriteReady(spriteKey)) return [0, 0];
 
-        const frameW = fishSpriteImg.naturalWidth / FISH_SPRITE_COLS;
-        const frameH = fishSpriteImg.naturalHeight / FISH_SPRITE_ROWS;
+        const img = sheet.img;
+        const frameW = img.naturalWidth / FISH_SPRITE_COLS;
+        const frameH = img.naturalHeight / FISH_SPRITE_ROWS;
 
-        if (fishSpriteImg.naturalWidth === 2336 && fishSpriteImg.naturalHeight === 1752) {
-          fishSpriteRowOffsets = [-0.139, 0.137];
-          return fishSpriteRowOffsets;
+        if (spriteKey === 'classic' && img.naturalWidth === 2336 && img.naturalHeight === 1752) {
+          sheet.rowOffsets = sheet.defaultRowOffsets.slice();
+          return sheet.rowOffsets;
         }
 
         try {
@@ -5235,13 +5287,13 @@
           off.height = sh;
           const octx = off.getContext('2d', { willReadFrequently: true });
           if (!octx) {
-            fishSpriteRowOffsets = [0, 0];
-            return fishSpriteRowOffsets;
+            sheet.rowOffsets = sheet.defaultRowOffsets.slice();
+            return sheet.rowOffsets;
           }
           const offsets = [0, 0];
           for (let row = 0; row < FISH_SPRITE_ROWS; row++) {
             octx.clearRect(0, 0, sw, sh);
-            octx.drawImage(fishSpriteImg, 0, row * frameH, frameW, frameH, 0, 0, sw, sh);
+            octx.drawImage(img, 0, row * frameH, frameW, frameH, 0, 0, sw, sh);
             const data = octx.getImageData(0, 0, sw, sh).data;
             let minY = sh;
             let maxY = -1;
@@ -5257,11 +5309,75 @@
               offsets[row] = 0.5 - ((minY + maxY) * 0.5) / sh;
             }
           }
-          fishSpriteRowOffsets = offsets;
+          sheet.rowOffsets = offsets;
         } catch (err) {
-          fishSpriteRowOffsets = [0, 0];
+          sheet.rowOffsets = sheet.defaultRowOffsets.slice();
         }
-        return fishSpriteRowOffsets;
+        return sheet.rowOffsets;
+      }
+
+      // Soft-Clay-K.O.-Augen-Overlay (nur bei Nicht-Wasser-Themes im bereits gespiegelten Fisch-Koordinatensystem)
+      function drawFishKoEyesOverlay(ctx, spriteKey, drawW, drawH, rowOffset) {
+        const sheet = fishSprites[spriteKey];
+        const eye = sheet && sheet.koEye;
+        if (!eye) return;
+
+        // 1. Abgewandtes Profilauge dezent im passenden Soft-Clay-Hautton abdecken + Mini-X
+        const fx = eye.fx * drawW;
+        const fy = (eye.fy + rowOffset) * drawH;
+        const frx = eye.frx * drawW;
+        const fry = eye.fry * drawW;
+
+        ctx.save();
+        ctx.translate(fx, fy);
+        ctx.rotate(eye.ftilt);
+        ctx.fillStyle = eye.fillEdge;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, frx, fry, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = eye.stroke;
+        ctx.globalAlpha *= 0.82;
+        ctx.lineWidth = Math.max(0.75, drawW * 0.015);
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(-frx * 0.42, -fry * 0.22);
+        ctx.lineTo(frx * 0.36, fry * 0.22);
+        ctx.moveTo(frx * 0.36, -fry * 0.22);
+        ctx.lineTo(-frx * 0.42, fry * 0.22);
+        ctx.stroke();
+        ctx.restore();
+
+        // 2. Hauptauge mit weichem Soft-Clay-Verlauf abdecken + klar lesbares K.O.-X
+        const mx = eye.mx * drawW;
+        const my = (eye.my + rowOffset) * drawH;
+        const mr = eye.mr * drawW;
+
+        const grad = ctx.createRadialGradient(
+          mx - mr * 0.22, my - mr * 0.22, mr * 0.12,
+          mx, my, mr
+        );
+        grad.addColorStop(0, eye.fillLight);
+        grad.addColorStop(0.75, eye.fillEdge);
+        grad.addColorStop(1, eye.fillEdge);
+
+        ctx.save();
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(mx, my, mr, 0, Math.PI * 2);
+        ctx.fill();
+
+        const xr = mr * 0.54;
+        ctx.strokeStyle = eye.stroke;
+        ctx.lineWidth = Math.max(1.0, drawW * 0.025);
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(mx - xr, my - xr);
+        ctx.lineTo(mx + xr, my + xr);
+        ctx.moveTo(mx + xr, my - xr);
+        ctx.lineTo(mx - xr, my + xr);
+        ctx.stroke();
+        ctx.restore();
       }
 
       function initAquariumLife(surfaceY) {
@@ -5311,8 +5427,9 @@
 
         const fishSpecs = [
           {
-            scale: 1.02,
-            speed: 23,
+            spriteKey: 'clown',
+            scale: 0.90,
+            speed: 27,
             svg: `
               <g class="fish-tail">
                 <path d="M-7.5 0 C-11 -3.8 -14.5 -5.2 -14.8 -4.4 C-13.5 -1.8 -13.5 1.8 -14.8 4.4 C-14.5 5.2 -11 3.8 -7.5 0 Z"
@@ -5338,8 +5455,9 @@
             `
           },
           {
-            scale: 0.9,
-            speed: 28,
+            spriteKey: 'puffer',
+            scale: 0.98,
+            speed: 20,
             svg: `
               <g class="fish-tail">
                 <path d="M-7.2 0 L-13.8 -4.8 C-14.6 -1.6 -14.6 1.6 -13.8 4.8 Z"
@@ -5363,7 +5481,8 @@
             `
           },
           {
-            scale: 0.92,
+            spriteKey: 'doctor',
+            scale: 0.96,
             speed: 31,
             svg: `
               <g class="fish-tail">
@@ -5384,8 +5503,9 @@
             `
           },
           {
-            scale: 0.86,
-            speed: 33,
+            spriteKey: 'classic',
+            scale: 1.02,
+            speed: 24,
             svg: `
               <g class="fish-tail">
                 <path d="M-6.5 0 C-10.5 -5.6 -15.5 -6.8 -16.2 -5.0 C-15.2 -1.8 -15.2 1.8 -16.2 5.0 C-15.5 6.8 -10.5 5.6 -6.5 0 Z"
@@ -5413,7 +5533,7 @@
           g.innerHTML = `<circle cx="0" cy="0" r="16" fill="transparent" /><g class="fish-svg-fallback" transform="scale(${spec.scale})">${spec.svg}</g>`;
 
           const fallbackEl = g.querySelector('.fish-svg-fallback');
-          if (fallbackEl && isFishSpriteReady()) {
+          if (fallbackEl && isFishSpriteReady(spec.spriteKey)) {
             fallbackEl.style.display = 'none';
           }
 
@@ -5427,6 +5547,7 @@
           const fishObj = {
             el: g,
             fallbackEl: fallbackEl,
+            spriteKey: spec.spriteKey,
             scale: spec.scale,
             x: startX,
             y: startY,
@@ -5474,34 +5595,27 @@
         const maxX = 192;
         const bottomLimitY = 219;
         const isDead = state.flavor !== 'water';
-        const spriteReady = isFishSpriteReady() && Boolean(aquariumFishCtx && aquariumFishCanvas);
         const ctx = aquariumFishCtx;
-        let frameW = 0;
-        let frameH = 0;
-        let rowOffsets = [0, 0];
+        const canvasReady = Boolean(ctx && aquariumFishCanvas);
 
-        if (ctx && aquariumFishCanvas) {
+        if (canvasReady) {
           ctx.setTransform(1, 0, 0, 1, 0, 0);
           ctx.clearRect(0, 0, aquariumFishCanvas.width, aquariumFishCanvas.height);
-          if (spriteReady) {
-            ctx.setTransform(
-              aquariumFishCanvasScale,
-              0,
-              0,
-              aquariumFishCanvasScale,
-              -34 * aquariumFishCanvasScale,
-              -94 * aquariumFishCanvasScale
-            );
-            ctx.imageSmoothingEnabled = true;
-            ctx.imageSmoothingQuality = 'high';
-            frameW = fishSpriteImg.naturalWidth / FISH_SPRITE_COLS;
-            frameH = fishSpriteImg.naturalHeight / FISH_SPRITE_ROWS;
-            rowOffsets = getFishSpriteRowOffsets();
-          }
+          ctx.setTransform(
+            aquariumFishCanvasScale,
+            0,
+            0,
+            aquariumFishCanvasScale,
+            -34 * aquariumFishCanvasScale,
+            -94 * aquariumFishCanvasScale
+          );
+          ctx.imageSmoothingEnabled = true;
+          ctx.imageSmoothingQuality = 'high';
         }
 
         for (let i = 0; i < aquariumFish.length; i++) {
           const f = aquariumFish[i];
+          const spriteReady = canvasReady && isFishSpriteReady(f.spriteKey);
 
           if (f.fallbackEl) {
             const wantedDisplay = spriteReady ? 'none' : '';
@@ -5524,7 +5638,12 @@
               `translate(${f.x.toFixed(1)}, ${floatingY.toFixed(1)}) scale(${f.dir}, -1) rotate(${deadAngleDeg.toFixed(1)})`
             );
             if (spriteReady) {
-              const frameIndex = f.lastFrameIndex % FISH_SPRITE_FRAMES;
+              const sheet = fishSprites[f.spriteKey];
+              const img = sheet.img;
+              const frameW = img.naturalWidth / FISH_SPRITE_COLS;
+              const frameH = img.naturalHeight / FISH_SPRITE_ROWS;
+              const rowOffsets = getFishSpriteRowOffsets(f.spriteKey);
+              const frameIndex = FISH_SPRITE_KO_FRAME;
               const col = frameIndex % FISH_SPRITE_COLS;
               const row = Math.floor(frameIndex / FISH_SPRITE_COLS);
               const drawW = 32 * f.scale;
@@ -5539,7 +5658,7 @@
                 ctx.scale(1, -1);
               }
               ctx.drawImage(
-                fishSpriteImg,
+                img,
                 col * frameW,
                 row * frameH,
                 frameW,
@@ -5549,6 +5668,7 @@
                 drawW,
                 drawH
               );
+              drawFishKoEyesOverlay(ctx, f.spriteKey, drawW, drawH, rowOffsets[row]);
               ctx.restore();
             }
             continue;
@@ -5614,6 +5734,11 @@
           );
 
           if (spriteReady) {
+            const sheet = fishSprites[f.spriteKey];
+            const img = sheet.img;
+            const frameW = img.naturalWidth / FISH_SPRITE_COLS;
+            const frameH = img.naturalHeight / FISH_SPRITE_ROWS;
+            const rowOffsets = getFishSpriteRowOffsets(f.spriteKey);
             const frameIndex = (Math.floor(timestamp / FISH_SPRITE_FRAME_MS) + f.frameOffset) % FISH_SPRITE_FRAMES;
             f.lastFrameIndex = frameIndex;
             const col = frameIndex % FISH_SPRITE_COLS;
@@ -5628,7 +5753,7 @@
               ctx.scale(-1, 1);
             }
             ctx.drawImage(
-              fishSpriteImg,
+              img,
               col * frameW,
               row * frameH,
               frameW,
