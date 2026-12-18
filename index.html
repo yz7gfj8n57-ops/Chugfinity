@@ -915,9 +915,8 @@
       filter: grayscale(0.55) saturate(0.55) brightness(0.92);
     }
 
-    body:not([data-flavor="water"]) #aquarium-fish-canvas {
-      filter: grayscale(0.55) saturate(0.55) brightness(0.92);
-    }
+    /* Entsättigung für #aquarium-fish-canvas erfolgt direkt per ctx.filter im Canvas,
+       damit iOS Safari das <foreignObject> nicht als GPU-Layer vertikal verschiebt */
   </style>
 </head>
 <body class="theme-day text-slate-800 h-[100dvh] w-full overflow-hidden flex flex-col items-center relative">
@@ -1870,10 +1869,12 @@
       const FISH_SPRITE_FRAMES = FISH_SPRITE_COLS * FISH_SPRITE_ROWS;
       const FISH_SPRITE_FRAME_MS = 120;
       const FISH_SPRITE_KO_FRAME = 0; // Ruhiger neutraler Frame im K.O.-Zustand (kein Paddeln/Blasen)
+      const KO_FISH_SUBMERGE_RATIO = 0.28; // Schwerpunkt ca. 0.28 * fishHeight unter der Wasseroberfläche
       const FISH_SPRITE_CONFIGS = {
         classic: {
           src: './assets/fish-sprite.png',
           defaultRowOffsets: [-0.139, 0.137],
+          visibleHeightRatio: 0.402,
           koEye: {
             mx: -0.220, my: 0.132, mr: 0.074,
             fx: -0.382, fy: 0.118, frx: 0.024, fry: 0.039, ftilt: 0.18,
@@ -1883,6 +1884,7 @@
         puffer: {
           src: './assets/fish-puffer.png',
           defaultRowOffsets: [-0.006, -0.006],
+          visibleHeightRatio: 0.511,
           koEye: {
             mx: -0.160, my: -0.044, mr: 0.075,
             fx: -0.338, fy: -0.055, frx: 0.029, fry: 0.049, ftilt: 0.15,
@@ -1892,6 +1894,7 @@
         doctor: {
           src: './assets/fish-doctor.png',
           defaultRowOffsets: [-0.009, -0.014],
+          visibleHeightRatio: 0.585,
           koEye: {
             mx: -0.220, my: -0.018, mr: 0.071,
             fx: -0.377, fy: -0.045, frx: 0.026, fry: 0.046, ftilt: 0.18,
@@ -1901,6 +1904,7 @@
         clown: {
           src: './assets/fish-clown.png',
           defaultRowOffsets: [-0.006, -0.011],
+          visibleHeightRatio: 0.568,
           koEye: {
             mx: -0.222, my: -0.014, mr: 0.069,
             fx: -0.371, fy: -0.036, frx: 0.025, fry: 0.044, ftilt: 0.18,
@@ -1916,6 +1920,7 @@
         fishSprites[key] = {
           img: img,
           defaultRowOffsets: cfg.defaultRowOffsets,
+          visibleHeightRatio: cfg.visibleHeightRatio,
           koEye: cfg.koEye,
           rowOffsets: null
         };
@@ -5563,9 +5568,11 @@
         aquariumFishCanvasScale = Math.min(4, Math.max(2, (window.devicePixelRatio || 1) * 1.5));
         canvas.width = Math.round(172 * aquariumFishCanvasScale);
         canvas.height = Math.round(143 * aquariumFishCanvasScale);
-        canvas.style.width = '172px';
-        canvas.style.height = '143px';
+        canvas.style.width = '100%';
+        canvas.style.height = '100%';
         canvas.style.display = 'block';
+        canvas.style.margin = '0';
+        canvas.style.padding = '0';
         canvas.style.background = 'transparent';
         canvas.style.pointerEvents = 'none';
 
@@ -5755,15 +5762,17 @@
         const canvasReady = Boolean(ctx && aquariumFishCanvas);
 
         if (canvasReady) {
+          const canvasScaleX = aquariumFishCanvas.width / 172;
+          const canvasScaleY = aquariumFishCanvas.height / 143;
           ctx.setTransform(1, 0, 0, 1, 0, 0);
           ctx.clearRect(0, 0, aquariumFishCanvas.width, aquariumFishCanvas.height);
           ctx.setTransform(
-            aquariumFishCanvasScale,
+            canvasScaleX,
             0,
             0,
-            aquariumFishCanvasScale,
-            -34 * aquariumFishCanvasScale,
-            -94 * aquariumFishCanvasScale
+            canvasScaleY,
+            -34 * canvasScaleX,
+            -94 * canvasScaleY
           );
           ctx.imageSmoothingEnabled = true;
           ctx.imageSmoothingQuality = 'high';
@@ -5780,32 +5789,60 @@
             }
           }
 
-          // Bei Bier, Cola oder Orangensaft treiben die Fische mit dem Bauch nach oben direkt unter der Wasseroberfläche
+          // Bei Bier, Cola oder Orangensaft treiben die Fische mit dem Bauch nach oben direkt auf/leicht unter der Wasseroberfläche
           if (isDead) {
             f.dartTimer = 0;
             f.el.classList.remove('is-darting');
+            if (currentFillRatio <= 0) {
+              f.el.setAttribute('opacity', '0');
+              continue;
+            }
+
             const wave = getFrontWaveAt(f.x, timestamp / 1000);
-            const surfaceLimitY = currentAquariumSurfaceY + getTiltedSurfaceDeltaY(f.x) + wave.yOffset * 0.6 + 8.5;
-            const floatingY = Math.min(223, surfaceLimitY);
+            const baseFrontY = (vesselWaterWave && Number.isFinite(vesselWaterWave.baseFrontY))
+              ? vesselWaterWave.baseFrontY
+              : 6;
+            const waterSurfaceY = currentAquariumSurfaceY + baseFrontY + getTiltedSurfaceDeltaY(f.x) + wave.yOffset;
+
+            let sheet = null;
+            let img = null;
+            let frameW = 0;
+            let frameH = 0;
+            const drawW = 32 * f.scale;
+            let drawH = drawW;
+            let fishHeight = 14 * f.scale;
+
+            if (spriteReady) {
+              sheet = fishSprites[f.spriteKey];
+              img = sheet.img;
+              frameW = img.naturalWidth / FISH_SPRITE_COLS;
+              frameH = img.naturalHeight / FISH_SPRITE_ROWS;
+              drawH = drawW * (frameH / frameW);
+              fishHeight = drawH * (sheet.visibleHeightRatio || 0.52);
+            }
+
+            // Schwerpunkt liegt ca. 0.28 * fishHeight unter der realen Wasseroberfläche (Eintauchtiefe 0.15–0.35 * fishHeight)
+            const targetY = waterSurfaceY + fishHeight * KO_FISH_SUBMERGE_RATIO;
+            const minFloatingY = Math.max(94 + fishHeight * 0.45, waterSurfaceY + fishHeight * 0.15);
+            const maxFloatingY = 228 - fishHeight * 0.35;
+            const floatingY = Math.min(maxFloatingY, Math.max(minFloatingY, targetY));
             const deadAngleDeg = currentTiltDeg + wave.slopeAngle * 0.4 + (i % 2 === 0 ? -5 : 4);
+
             f.el.setAttribute('opacity', '0.92');
             f.el.setAttribute(
               'transform',
               `translate(${f.x.toFixed(1)}, ${floatingY.toFixed(1)}) scale(${f.dir}, -1) rotate(${deadAngleDeg.toFixed(1)})`
             );
             if (spriteReady) {
-              const sheet = fishSprites[f.spriteKey];
-              const img = sheet.img;
-              const frameW = img.naturalWidth / FISH_SPRITE_COLS;
-              const frameH = img.naturalHeight / FISH_SPRITE_ROWS;
               const rowOffsets = getFishSpriteRowOffsets(f.spriteKey);
               const frameIndex = FISH_SPRITE_KO_FRAME;
               const col = frameIndex % FISH_SPRITE_COLS;
               const row = Math.floor(frameIndex / FISH_SPRITE_COLS);
-              const drawW = 32 * f.scale;
-              const drawH = drawW * (frameH / frameW);
               ctx.save();
               ctx.globalAlpha = 0.92;
+              if ('filter' in ctx) {
+                ctx.filter = 'grayscale(0.55) saturate(0.55) brightness(0.92)';
+              }
               ctx.translate(f.x, floatingY);
               ctx.rotate((deadAngleDeg * Math.PI) / 180);
               if (f.vx > 0) {
